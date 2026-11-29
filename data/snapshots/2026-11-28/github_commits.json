@@ -1,0 +1,43 @@
+{
+  "commit_count": 3,
+  "commits": [
+    {
+      "author": "karansag",
+      "author_name": "Karan Sagar",
+      "authored_at": "2026-11-28T19:28:00Z",
+      "committed_at": "2026-11-28T19:28:00Z",
+      "message": "[docs,sft] Document serving numerical parity knobs and add Snowball parity preset (#11776)\n\nDocument the Levanter, SkyRL/Megatron, and vLLM settings that affect\nagreement with serving. The [serving parity\nreference](https://github.com/marin-community/marin/blob/main/docs/references/serving-parity.md)\nrecords the measured effects, backend limits, and which settings are\nuseful for diagnostics. The measurements cover serving agreement and\nrepeatability.\n\nThe opt-in `vllm-parity-32k-4node` preset in the Snowball SFT launcher\nsets expert capacity to the mesh's expert-axis size and enables FP32\nrouter scoring, router bias, activations, and expert combine\n(`router_combine_fp32=True`). Existing presets keep their defaults. The\nshared SFT launcher forwards `SFTSpec.field_dtype_overrides` to\nLevanter. Native Grug rejects non-empty overrides at launch\nconfiguration.\n\nSet `compute_dtype=None` on `hf_to_levanter` to preserve stored\ncheckpoint dtypes. A local Snowball conversion test checks that the\nnative checkpoint retains FP32 router bias in this mode and rounds it to\nBF16 with the default conversion.\n\n---------\n\nCo-authored-by: loom <claude-max-1@openathena.ai>",
+      "sha": "4c798bfbd6b121e1accfa3be4121077c524395f4",
+      "url": "https://github.com/marin-community/marin/commit/4c798bfbd6b121e1accfa3be4121077c524395f4",
+      "verification_reason": "valid",
+      "verified": true
+    },
+    {
+      "author": "rjpower",
+      "author_name": "Russell Power",
+      "authored_at": "2026-11-28T05:41:20Z",
+      "committed_at": "2026-11-28T05:41:20Z",
+      "message": "[loom] Default GPT-6 Sol profiles to GPT-6.2 Sol (#12428)\n\nUse GPT-6.2 Sol by default for new Loom sessions in the 13 profiles that\nused GPT-6 Sol. This includes interactive sessions and automations such\nas scheduled Slack messages and incident triage.\n\n[Production activation incident](https://marina.oa.dev/echo/wiki/1110)",
+      "sha": "04ba26139a61d902fd97d693d01bc19598cecc32",
+      "url": "https://github.com/marin-community/marin/commit/04ba26139a61d902fd97d693d01bc19598cecc32",
+      "verification_reason": "valid",
+      "verified": true
+    },
+    {
+      "author": "loom-oa-dev[bot]",
+      "author_name": "loom-oa-dev[bot]",
+      "authored_at": "2026-11-28T04:30:36Z",
+      "committed_at": "2026-11-28T04:30:36Z",
+      "message": "[skyrl] Supply spare prompt to Grug nightly parity test (#12417)\n\nSupply a spare dataset prompt for the Grug worker-versus-driver batch\nparity test. The test opens three rollout slots, while its dataset had\nonly three distinct prompts. The prompt-pool admission rule added in\n#12179 requires a fourth, so the [Nov 27\nnightly](https://github.com/marin-community/marin/actions/runs/46051210355/job/140682690820)\nfailed before comparing the two batch builders. The three recorded\nrollout groups remain the comparison input.\n\nThe failed run had 49 passing Grug tests before this fixture error. The\nfour-H100 test has not been rerun with this change.\n\nFixes #12416\n\nCo-authored-by: marin-ci <306337490+marin-ci@users.noreply.github.com>",
+      "sha": "bfa4eab224c50728e5efee8109a6a2173e86aed5",
+      "url": "https://github.com/marin-community/marin/commit/bfa4eab224c50728e5efee8109a6a2173e86aed5",
+      "verification_reason": "valid",
+      "verified": true
+    }
+  ],
+  "source": "marin-community/marin",
+  "window": {
+    "end": "2026-11-29T00:00:00Z",
+    "start": "2026-11-28T00:00:00Z"
+  }
+}

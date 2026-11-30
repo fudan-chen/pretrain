@@ -1,0 +1,87 @@
+{
+  "commit_count": 7,
+  "commits": [
+    {
+      "author": "dlwh",
+      "author_name": "David Hall",
+      "authored_at": "2026-11-29T23:09:52Z",
+      "committed_at": "2026-11-29T23:09:52Z",
+      "message": "[levanter] Add batch-invariant RMSNorm for TPU policy replay (#12038)\n\nAdd weighted RMSNorm for exact policy replay. Serving and the learner\ncan normalize the same row in different batches and shardings. Keep the\nFP32 reduction order fixed so its result matches bitwise. Accept\npositive hidden widths divisible by 128. The JAX reference maps\nfixed-size tiles within each explicit row shard. The TPU kernel\nprocesses the full row batch in one call, with no 512-row limit at the\nAPI.\n\nThe table gives complete forward-pass latency in milliseconds for 8,192\n× 2,560 FP32 activations and FP32 weights on four explicitly row-sharded\nchips. Each median uses 25 warmed, synchronized calls and includes\ndispatch. The chunked arm uses the same Pallas implementation over\nconsecutive chunks of 512 global rows.\n\n| TPU | Native JAX | Pallas in 512-row chunks | One Pallas call |\n| --- | ---: | ---: | ---: |\n| v4-8 | 0.342 | 1.796 | 0.311 |\n| v5p-8 | 0.262 | 1.034 | 0.252 |\n| v6e-4 | 0.243 | 0.944 | 0.230 |\n\nForward compilation fell from 1.23–1.42 s with chunks to 0.16–0.25 s in\none call. At four rows, single-call Pallas forward latency was within\n0.006 ms of native JAX on every slice. The logs include FP32 and BF16\nmeasurements, first-call timings, and the benchmark configuration.\n[v4-8](https://iris.oa.dev/#/job/%2Fdlwh%2Fsnowball-12038-rmsnorm-v4-8-c466d4f5)\n·\n[v5p-8](https://iris.oa.dev/#/job/%2Fdlwh%2Fsnowball-12038-rmsnorm-v5p-8-c466d4f5)\n·\n[v6e-4](https://iris.oa.dev/#/job/%2Fdlwh%2Fsnowball-12038-rmsnorm-v6e-4-c466d4f5)\n\nThe TPU backward differentiates all rows together using the fixed\nhidden-axis reduction. At the same FP32 shape, this reduces\ngradient-only latency by 16–20% and combined forward-plus-gradient\nlatency by 15–21%. The table gives warmed median gradient-only latency\nin milliseconds from paired runs on the same four-chip meshes.\n\n| TPU | Tiled VJP | Vectorized VJP | Native JAX |\n| --- | ---: | ---: | ---: |\n| v4-8 | 0.582 | 0.491 | 0.487 |\n| v5p-8 | 0.462 | 0.370 | 0.345 |\n| v6e-4 | 0.438 | 0.362 | 0.342 |\n\nAt the same shape, BF16 gradient-only latency fell by 11–21%. Across the\nbenchmark shapes, FP32 gradients differed from the tiled VJP by at most\n3.2 × 10⁻⁷ in relative L2 norm. The combined calls returned identical\nforward bits for both dtypes. All three slices passed 21 kernel cases,\nincluding the three-dimensional BF16 gradient regression. [v4-8\nVJP](https://iris.oa.dev/#/job/%2Fdlwh%2Fsnowball-12038-vectorized-vjp-v4-8-6e9de507)\n· [v5p-8\nVJP](https://iris.oa.dev/#/job/%2Fdlwh%2Fsnowball-12038-vectorized-vjp-v5p-8-6e9de507)\n· [v6e-4\nVJP](https://iris.oa.dev/#/job/%2Fdlwh%2Fsnowball-12038-vectorized-vjp-v6e-4-6e9de507)\n\nA #12073 overlay that removes the Snowball caller's chunking matched all\n32 served policy scores bitwise and retained zero KL on TPUv4. [Replay\ngate](https://iris.oa.dev/#/job/%2Fdlwh%2Fsnowball-12038-vectorized-vjp-replay-v4-6e9de507)",
+      "sha": "d55e53e7ae1462ca769b5e4f5d12874455e3b082",
+      "url": "https://github.com/marin-community/marin/commit/d55e53e7ae1462ca769b5e4f5d12874455e3b082",
+      "verification_reason": "valid",
+      "verified": true
+    },
+    {
+      "author": "rjpower",
+      "author_name": "Russell Power",
+      "authored_at": "2026-11-29T04:53:32Z",
+      "committed_at": "2026-11-29T04:53:32Z",
+      "message": "[loom] Move pull request reviews off GitHub Actions (#12415)\n\nMove holistic review and agentic lint to GitHub App webhooks. A Loom\nrollout loads the rules from Marin's deployment stack, preserving\neligibility, run keys, and the holistic review channel. The review\nprofiles can report through Loom channels and receive Marin-scoped\nGitHub App credentials for reading contents and writing pull requests.\nThe holistic profile reads its review policy from trusted main.\n\nRetire standalone correctness review and remove the three Actions\nlaunchers and their GitHub profile variables. Verify that both webhook\nreview rules are delivering before removing the launchers.\n\nRequires https://github.com/marin-community/loom/pull/454.\n\nRequires the provisioning race fix in\nhttps://github.com/marin-community/loom/pull/460 to keep concurrent\nwebhook and Actions launches idempotent during rollout.\n\n---------\n\nCo-authored-by: rjpower <rjpower@users.noreply.github.com>\nCo-authored-by: loom <claude-max-1@openathena.ai>",
+      "sha": "f892f7017f0a93eb3c1f6fad45ae65ffb9047fc8",
+      "url": "https://github.com/marin-community/marin/commit/f892f7017f0a93eb3c1f6fad45ae65ffb9047fc8",
+      "verification_reason": "valid",
+      "verified": true
+    },
+    {
+      "author": "loom-oa-dev[bot]",
+      "author_name": "loom-oa-dev[bot]",
+      "authored_at": "2026-11-29T01:01:15Z",
+      "committed_at": "2026-11-29T01:01:15Z",
+      "message": "[rl] Remove the launch-document census tests (#12454)\n\nRemove the launch-document census and the curriculum matrix that shares\nits synthetic artifact records. Each new launcher had to be registered\nin a test-only inventory that inspected Python call frames and\nfabricated dependency metadata. The census exercised about 100 documents\nand still loaded the legacy Micro210 policy after SkyRL removed Harbor\nsettings.\n\nThe deletion removes per-preset native loading coverage for the\nexperiment launchers in the census. The vendored\ntest_source_recipe_rejects_retired_harbor_settings and\ntest_first_train_submission_validates_recipe_and_resolved_reload still\ncover schema rejection and the loader round trip. The Marin role\ntopology tests cover split policy and reference placement. Remove the\ndeleted tests from CI's SkyRL dependency routes.\n\nUse representative generation and training presets in the Snowball\ncomposition test. Remove assertions that repeat authored fields, the\nMochi documentation YAML comparison, and redundant layout cases. Keep\nchecks for checkpoint and evaluation behavior, model binding, derived\nbatch geometry, and retired-option rejection.\n\nThe native Micro210 migration remains in #12249, which also edits the\ndeleted census helper.\n\n---------\n\nCo-authored-by: loom <claude-max-1@openathena.ai>",
+      "sha": "bd20ab687deaf1db4c1aac389add491aa8f09b73",
+      "url": "https://github.com/marin-community/marin/commit/bd20ab687deaf1db4c1aac389add491aa8f09b73",
+      "verification_reason": "valid",
+      "verified": true
+    },
+    {
+      "author": "loom-oa-dev[bot]",
+      "author_name": "loom-oa-dev[bot]",
+      "authored_at": "2026-11-29T00:16:26Z",
+      "committed_at": "2026-11-29T00:16:26Z",
+      "message": "[grafana] Warn daily on projected CoreWeave quota exhaustion (#12452)\n\nSend the afternoon CoreWeave warning when recent growth projects\nreaching the\nlive quota within 72 hours. The any-time 24-hour warning covers urgent\nforecasts\nand the measured quota page covers zones already over quota.\n\nReplaying the November 28 notification returned 72-hour projections of\n91.24%,\n88.53%, and 88.50% for US-EAST-02A, US-EAST-06A, and US-EAST-08A. None\nwould\nhave triggered the daily warning. [Storage\ninvestigation](https://marina.oa.dev/echo/wiki/1117)\n\n---------\n\nCo-authored-by: loom <claude-max-1@openathena.ai>",
+      "sha": "21a9ea082a5c98eb9f80490dc09d2e33567cf994",
+      "url": "https://github.com/marin-community/marin/commit/21a9ea082a5c98eb9f80490dc09d2e33567cf994",
+      "verification_reason": "valid",
+      "verified": true
+    },
+    {
+      "author": "dlwh",
+      "author_name": "David Hall",
+      "authored_at": "2026-11-29T00:06:56Z",
+      "committed_at": "2026-11-29T00:06:56Z",
+      "message": "[levanter] Add fixed-schedule linear projection for TPU replay (#12036)\n\nKeep dense projection logits bitwise stable for exact policy replay.\nServing and the learner can project the same activation row in different\nbatches and shardings. Each TPU generation fixes the floating-point\nreduction order along the contraction dimension. TPU v4 uses 128\nelements per step, v5p uses 512, and v6e uses 256. Row and output tiles\nvary by workload shape, and the kernel pads each dimension internally.\n\nThe forward rounds activations to the weight dtype before accumulating\nin FP32. The sharded gradient casts the weight gradient after the\ncross-shard sum. All 80 kernel cases passed on each generation,\nincluding the two v5p mixed-dtype gradient cases that failed with the\nearlier oracle.\n[v4](https://iris.oa.dev/#/job/%2Fdlwh%2Fsnowball-fixed-projection-v4-8-2b94c0db)\n·\n[v5p](https://iris.oa.dev/#/job/%2Fdlwh%2Fsnowball-fixed-projection-v5p-8-2b94c0db)\n·\n[v6e](https://iris.oa.dev/#/job/%2Fdlwh%2Fsnowball-fixed-projection-v6e-4-2b94c0db)\n\nThe v5p sweep compared attention, vocabulary, and gate projections\nacross batch sizes. All 280 frozen-row comparisons matched bitwise. [v5p\ntile\nsweep](https://iris.oa.dev/#/job/%2Fdlwh%2Fsnowball-fixed-schedule-v5p-8-tune-20261126-device-kind)\n· [gate\nsweep](https://iris.oa.dev/#/job/%2Fdlwh%2Fsnowball-fixed-schedule-v5p-8-tune-20261126-gates)\n\n---------\n\nCo-authored-by: loom <claude-max-1@openathena.ai>",
+      "sha": "c090496995db2a4e33230adf0aa93fc2ae075dbd",
+      "url": "https://github.com/marin-community/marin/commit/c090496995db2a4e33230adf0aa93fc2ae075dbd",
+      "verification_reason": "valid",
+      "verified": true
+    },
+    {
+      "author": "rjpower",
+      "author_name": "Russell Power",
+      "authored_at": "2026-11-29T00:02:40Z",
+      "committed_at": "2026-11-29T00:02:40Z",
+      "message": "[loom] Condense the PR review reminder digest (#12451)\n\nPut each PR's title, last-update age, and overdue reviewer waits on one\nSlack line. Link the review applet in the digest header.\n\nSkip a PR when its latest human comment, submitted review, or commit\ncame from a reviewer. Repeat review requests reset the wait clock. The\nreview handoff follows human activity, with GitHub bot activity and\nagent-marked comments excluded. Commits without a linked GitHub account\ncount as updates from the PR author.\n\n---------\n\nCo-authored-by: rjpower <rjpower@users.noreply.github.com>\nCo-authored-by: loom <claude-max-1@openathena.ai>",
+      "sha": "e857691e91afa4ce1390a48fbf2c5d0f3916ca34",
+      "url": "https://github.com/marin-community/marin/commit/e857691e91afa4ce1390a48fbf2c5d0f3916ca34",
+      "verification_reason": "valid",
+      "verified": true
+    },
+    {
+      "author": "rjpower",
+      "author_name": "Russell Power",
+      "authored_at": "2026-11-29T00:02:11Z",
+      "committed_at": "2026-11-29T00:02:11Z",
+      "message": "[rl] Use 32 H100s for Snowball speed training (#12414)\n\nUse 16 learner H100s and two eight-H100 rollout engines for Reno's\n`speed-medium` and `speed-long`. The two-stage learner keeps Adam\noptimizer\nstate in host memory. A 64-group rollout concurrency cap provides\ncurrent-policy samples for the speed guards. The SkyRL nightly job\ncalibrates the new preset versions.\n\nRecord grader exits and timeouts as verifier runtime and timeout errors.\nThe missing exit identity aborted the first 16 + 16 attempt during\nrollout\ngrading after 5.83 H100-hours. [Failed\nattempt](https://applets.marina.oa.dev/a/6c971887-1e22-45b1-9dcb-dd775829df57/#run=snowball-speed-medium-16x16-power-ca2e3b27&attempt=a00f9de2f6ad)\n\nPreserve preset version strings through the native config parser so a\ndigest\nshaped like scientific notation can launch.\n\nThe Reno H100 measurements use the same Snowball checkpoint, task\nselection,\nseed, 24,576-token context, and 4,096-token replies. Median update time\nand\npolicy KL cover updates 2–10. H100-hours sum the Iris GPU task\ndurations.\n\n| Learner + rollout | Updates | Median update | H100-hours | Result |\n| --- | ---: | ---: | ---: | --- |\n| 32 + 8 | 10/10 | 52.6 s | 12.87 | Current-policy KL 0.001287. [Nightly\ncontrol](https://applets.marina.oa.dev/a/6c971887-1e22-45b1-9dcb-dd775829df57/#run=snowball-speed-medium-runner-5799d37e&attempt=af7dd9d83388)\n|\n| 8 shared | 0/10 | — | 1.14 | 30.47 GiB gradient allocation with 19.72\nGiB free.\n[Run](https://applets.marina.oa.dev/a/6c971887-1e22-45b1-9dcb-dd775829df57/#run=snowball-speed-medium-colocated-8-power-252588a9&attempt=ae71c3026f05)\n|\n| 8 + 8 | 0/10 | — | 2.22 | 30.47 GiB gradient allocation with 23.98 GiB\nfree.\n[Run](https://applets.marina.oa.dev/a/6c971887-1e22-45b1-9dcb-dd775829df57/#run=snowball-speed-medium-8x8-power-6eccf0cb&attempt=a6e8677ae919)\n|\n| 16 + 16, 128 in flight | 10/10 | 48.2 s | 12.04 | Zero current-policy\ntokens over the measurement window.\n[Run](https://applets.marina.oa.dev/a/6c971887-1e22-45b1-9dcb-dd775829df57/#run=snowball-speed-medium-16x16-power-ca2e3b27&attempt=a38723c591f1)\n|\n| 16 + 16, 64 in flight | 10/10 | 62.0 s | 12.86 | Current-policy KL\n0.001279 over 504,800 tokens.\n[Run](https://applets.marina.oa.dev/a/6c971887-1e22-45b1-9dcb-dd775829df57/#run=snowball-speed-medium-16x16-power-8f395e3d&attempt=a73e6ea441a0)\n|\n\nBoth eight-GPU learners used one pipeline stage and CPU optimizer\noffload.\nThe shared run alternated vLLM generation and learner work. vLLM still\nheld\n4.26 GiB on the GPU that failed the gradient allocation.\n\nAt 128 in flight on 16 + 16, rollout admission fell from 250.5 s to 2.5\ns across the nine\nmeasured updates and learner compute rose from 124.7 s to 338.7 s. The\nlearner reserved up to 51.4 GiB versus 58.9 GiB in the 32 + 8 control.\n\nThe 64-group cap trades slower updates for current-policy coverage while\npreserving asynchronous training. Rollout admission took 139.5 s and\nlearner compute took 322.8 s over the measured updates. Compared with\nthe 32 + 8 control,\nit uses four nodes instead of five. Iris task runtime was 24m16s versus\n19m23s at essentially the same GPU cost. The measured queue times were\n28 s and 42m06s, respectively, under different cluster load.\n\nThe same layout and cap completed all 20 `speed-long` updates at 55.6 s\nmedian and 17.19 H100-hours. Over updates 3–20 it recorded\ncurrent-policy KL\nof 0.000985 across 36,295 tokens. The learner reserved up to 53.8 GiB.\n[Speed-long\nrun](https://applets.marina.oa.dev/a/6c971887-1e22-45b1-9dcb-dd775829df57/#run=snowball-speed-long-power-10f76e00&attempt=af963b9c36f7)\n\n`learning-medium` completed 25 updates and all 1,500 EvalLite episodes\nat\nboth steps 0 and 25. Its pooled verifier score rose from 0.5733 to\n0.6700.\nThe job used 23.71 H100-hours and terminated with `OOMKilled` after the\nfinal\nevaluation. Sampled host RAM on the failed worker rose from about 750\nGiB\nduring training to 1,734 GiB at finalization. The existing 40-H100\nlearning\nand data presets apply until this layout passes checkpoint finalization.\n[Learning-medium\nrun](https://applets.marina.oa.dev/a/6c971887-1e22-45b1-9dcb-dd775829df57/#run=snowball-learning-medium-power-12660ce1&attempt=afb494de1a8f)\n\nFixes #12448\n\n---------\n\nCo-authored-by: rjpower <rjpower@users.noreply.github.com>\nCo-authored-by: loom <claude-max-1@openathena.ai>",
+      "sha": "4b3a3304d19293abe8a1ba16b05e677cc2b7b059",
+      "url": "https://github.com/marin-community/marin/commit/4b3a3304d19293abe8a1ba16b05e677cc2b7b059",
+      "verification_reason": "valid",
+      "verified": true
+    }
+  ],
+  "source": "marin-community/marin",
+  "window": {
+    "end": "2026-11-30T00:00:00Z",
+    "start": "2026-11-29T00:00:00Z"
+  }
+}

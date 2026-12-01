@@ -1,0 +1,219 @@
+{
+  "commit_count": 19,
+  "commits": [
+    {
+      "author": "asartran",
+      "author_name": "Amy Sartran",
+      "authored_at": "2026-11-30T23:55:50Z",
+      "committed_at": "2026-11-30T23:55:50Z",
+      "message": "[rolloutengine] Name the task attempt ID rollout_id (#12330)\n\nThe rollout engine now names the ID of one task attempt `rollout_id`:\nthe `run_task` and `harness_rollout` keyword, and the field on\n`Rollout`, `RolloutEvent` and `HarnessContext`. It used to be `run_id`,\nwhich collided with the experiment-level `run_id` of `RolloutScope` in\nthe same Finelog rows, where the attempt already lands in the\n`rollout_id` column.\n\nThere are no `run_id` aliases; every caller in the repository passes\n`rollout_id`. The ID's value and format are unchanged (a random\n`uuid4().hex` unless the caller passes one), and no Finelog column is\nrenamed. Taskforge's event log stores a resolved solver rollout by field\nname, so its decoder reads the old `run_id` key as `rollout_id` and\nexisting workpieces still resume.\n\nTaskforge's runners mirror the engine's `run_task` signature and receive\nthe engine itself, so they take `rollout_id` too. SkyRL changes only the\nkeyword at its `run_task` call. The experiment-level `run_id` of\n`RolloutScope` and `marin.rollout_runs` is untouched.\n\nThe rename doesn't change harness behaviour, so the harness revisions\nstay and only their pinned source digests change; existing evaluation\nepisodes still resume.\n\nCompanion to #12328, which adds scope columns to the Finelog observer.",
+      "sha": "dd0d6ac4e2dda2067dea36ac8ddb6d68515ed7f7",
+      "url": "https://github.com/marin-community/marin/commit/dd0d6ac4e2dda2067dea36ac8ddb6d68515ed7f7",
+      "verification_reason": "valid",
+      "verified": true
+    },
+    {
+      "author": "rjpower",
+      "author_name": "Russell Power",
+      "authored_at": "2026-11-30T23:39:19Z",
+      "committed_at": "2026-11-30T23:39:19Z",
+      "message": "[loom] Limit session container CPU, memory, and disk I/O (#12557)\n\nPut Loom session containers in a shared systemd slice so the control\nplane\nhas disk capacity during concurrent builds and reviews. The slice caps\nsessions at three CPU cores, 24 GiB of RAM, 1,500 read IOPS, and 700\nwrite IOPS.\nEach newly created container is also capped at 1.5 cores, 400 read IOPS,\nand 250 write IOPS. Loom's existing per-session memory limit still\napplies.\n\nRollouts from main require the Docker runner support in\nhttps://github.com/marin-community/loom/pull/466. The\n[incident record](https://marina.oa.dev/echo/wiki/1134) documents the\ndisk\nsaturation that prompted these limits.",
+      "sha": "903e922c77218d5cef899fad874a51e3877bbb77",
+      "url": "https://github.com/marin-community/marin/commit/903e922c77218d5cef899fad874a51e3877bbb77",
+      "verification_reason": "valid",
+      "verified": true
+    },
+    {
+      "author": "loom-oa-dev[bot]",
+      "author_name": "loom-oa-dev[bot]",
+      "authored_at": "2026-11-30T23:37:13Z",
+      "committed_at": "2026-11-30T23:37:13Z",
+      "message": "[rl] Run one Mochi control per scheduled night (#12547)\n\nSchedule one Mochi control per nightly run. Alternate speed and learning\nby\nUTC date and build each version's five-control baseline across nights.\nKeep\nthe existing refill policy for Snowball and manual dispatches.\n\nThe November 29 nightly requested ten rack-sized Mochi runs when neither\npreset had a completed baseline. The final speed replica queued for\n4h21m.\n[Incident and timing\nreview](https://github.com/marin-community/marin/issues/12492#issuecomment-7285635608)\n\nPart of #12492\n\n---------\n\nCo-authored-by: Russell Power <607207+rjpower@users.noreply.github.com>",
+      "sha": "03074759eed1ac7e234aca758bda055a58e64ed1",
+      "url": "https://github.com/marin-community/marin/commit/03074759eed1ac7e234aca758bda055a58e64ed1",
+      "verification_reason": "valid",
+      "verified": true
+    },
+    {
+      "author": "dlwh",
+      "author_name": "David Hall",
+      "authored_at": "2026-11-30T23:06:15Z",
+      "committed_at": "2026-11-30T23:06:15Z",
+      "message": "[rl] Keep Ray heap and plasma within the cgroup budget (#10961)\n\nSubtract plasma memory from the worker-heap resource advertised to Ray.\nA 940 GiB container with a 96 GiB object store now advertises 844 GiB of\nheap capacity; previously the two resources advertised 1,036 GiB\ntogether. This changes scheduler accounting and does not impose an actor\nRSS limit.\n\nPart of [the Hero RL contribution\nextraction](https://github.com/marin-community/marin-logbooks/issues/30).",
+      "sha": "0c0097317fb3b76c287cb5d0b98e17080fcb2bbd",
+      "url": "https://github.com/marin-community/marin/commit/0c0097317fb3b76c287cb5d0b98e17080fcb2bbd",
+      "verification_reason": "valid",
+      "verified": true
+    },
+    {
+      "author": "dlwh",
+      "author_name": "David Hall",
+      "authored_at": "2026-11-30T23:04:03Z",
+      "committed_at": "2026-11-30T23:04:03Z",
+      "message": "[levanter] Avoid extra OCDBT commits during checkpoint staging (#12520)\n\nCheckpoint writes blocked by the host staging budget now request a\ncommit on\nthe manifest wave that blocked them. Once that commit releases the\nreserved\nbytes, the waiting writes can share the next wave if they fit in the\nbudget.\n\nThe regression holds two writes behind the same commit and verifies all\nstored\nbytes. That save produces two OCDBT manifest generations after\ninitialization,\ndown from three.",
+      "sha": "2d7f76a0d4dab1780a505f85b9341d65a07bde57",
+      "url": "https://github.com/marin-community/marin/commit/2d7f76a0d4dab1780a505f85b9341d65a07bde57",
+      "verification_reason": "valid",
+      "verified": true
+    },
+    {
+      "author": "loom-oa-dev[bot]",
+      "author_name": "loom-oa-dev[bot]",
+      "authored_at": "2026-11-30T21:45:14Z",
+      "committed_at": "2026-11-30T21:45:14Z",
+      "message": "[loom] Enable automated reviews for draft PRs (#12546)\n\nEnable Loom holistic review and agentic lint on draft PRs so authors can\nget\nautomated feedback before requesting human review. Both rules keep their\ncurrent\nevent triggers and author checks.\n\nA holistic review comment on a draft labeled `agent-generated` can also\ntrigger\nthe existing automatic deslop workflow.\n\nMerge https://github.com/marin-community/loom/pull/464 before merging\nthis change. The Marin\nLoom rollout builds Loom's default branch and applies these rules\ntogether.\n\n---------\n\nCo-authored-by: loom <claude-max-1@openathena.ai>",
+      "sha": "c0b7b3e6d6d343aa73c89d1bbdedd135957637dd",
+      "url": "https://github.com/marin-community/marin/commit/c0b7b3e6d6d343aa73c89d1bbdedd135957637dd",
+      "verification_reason": "valid",
+      "verified": true
+    },
+    {
+      "author": "loom-oa-dev[bot]",
+      "author_name": "loom-oa-dev[bot]",
+      "authored_at": "2026-11-30T21:01:43Z",
+      "committed_at": "2026-11-30T21:01:43Z",
+      "message": "[rigging] Coordinate dynamic TCP ports across Marin launchers (#12361)\n\nUse Rigging's TCP allocator for Iris tasks and Marin launchers that need\na\nport number before their server can bind. The default pool is\n20000–23999.\nAbstract Unix sockets coordinate allocations within a Linux network\nnamespace.\nmacOS uses filelock in the system temporary directory.\n\nIris exports named assignments as `IRIS_PORT_<NAME>`. A restarted worker\nkeeps\nmonitoring surviving tasks and excludes their ports from its own\nallocations,\nincluding when another process holds a lease. SkyRL honors Iris\nassignments\nand passes zero to unassigned Ray dashboard, node-manager, and\nobject-manager\nlisteners. The NCCL probe publishes each variant's port through Iris\nendpoint\nmetadata.\n\nGCP bootstrap and Docker network settings reserve the pool from\nautomatic\nkernel assignment. Hosts get the reservation when they run the updated\nbootstrap. vLLM retries failed gang startup with fresh ports.\n\nFixes #12359\n\n---------\n\nCo-authored-by: loom <claude-max-1@openathena.ai>\nCo-authored-by: Russell Power <607207+rjpower@users.noreply.github.com>\nCo-authored-by: rjpower <rjpower@users.noreply.github.com>",
+      "sha": "a17f64ebf5f75d194ba4a54a87d2f137d052a0c2",
+      "url": "https://github.com/marin-community/marin/commit/a17f64ebf5f75d194ba4a54a87d2f137d052a0c2",
+      "verification_reason": "valid",
+      "verified": true
+    },
+    {
+      "author": "loom-oa-dev[bot]",
+      "author_name": "loom-oa-dev[bot]",
+      "authored_at": "2026-11-30T19:57:23Z",
+      "committed_at": "2026-11-30T19:57:23Z",
+      "message": "[datakit] Fetch Atlas eval references on demand in GCS (#12524)\n\nRead the sealed Atlas reference release through Marin's GCS mirror. On a\ncache miss, the Bloom coordinator fetches the missing objects from a\nregion with the published release. This removes the Atlas staging\nprerequisite for new GCS regions and preserves manifest and Parquet\nvalidation.\n\nFixes #12521\n\n---------\n\nCo-authored-by: Russell Power <607207+rjpower@users.noreply.github.com>\nCo-authored-by: loom <claude-max-1@openathena.ai>",
+      "sha": "52ab015841aedb4c8040c9154c1fdd7dae1cb819",
+      "url": "https://github.com/marin-community/marin/commit/52ab015841aedb4c8040c9154c1fdd7dae1cb819",
+      "verification_reason": "valid",
+      "verified": true
+    },
+    {
+      "author": "rjpower",
+      "author_name": "Russell Power",
+      "authored_at": "2026-11-30T19:15:41Z",
+      "committed_at": "2026-11-30T19:15:41Z",
+      "message": "[iris] Mask CUDA devices to the privileged task allocation (#12378)\n\nPrivileged Kubernetes GPU tasks set `CUDA_VISIBLE_DEVICES` from their\nNVIDIA device-plugin allocation before task setup and launch. Iris\nresolves the assigned UUIDs or indices to PCI-ordered CUDA ordinals.\nThis preserves numeric GPU IDs for existing launchers that parse Ray\naccelerator IDs as integers. Startup fails if Iris cannot match the\nallocation to the requested GPU count.\n\nA privileged pod can enumerate all node GPUs even when Kubernetes\nreserves only a subset. Ray can then select GPUs that belong to another\ntask. The CUDA mask guides application discovery while privileged\nprocesses retain host device access.\n\n[Incident record](https://marina.oa.dev/echo/wiki/1092)\n\n---------\n\nCo-authored-by: rjpower <rjpower@users.noreply.github.com>",
+      "sha": "abe63bf903da2066f97fc5b55e67bd888d0108a4",
+      "url": "https://github.com/marin-community/marin/commit/abe63bf903da2066f97fc5b55e67bd888d0108a4",
+      "verification_reason": "valid",
+      "verified": true
+    },
+    {
+      "author": "rjpower",
+      "author_name": "Russell Power",
+      "authored_at": "2026-11-30T18:01:22Z",
+      "committed_at": "2026-11-30T18:01:22Z",
+      "message": "[rl] Overlap S3 checkpoint writes with policy training (#12410)\n\n**Checkpoint performance.** On three Mochi runs before this change, a\nsynchronous checkpoint save took 8.8–9.1 minutes at the median and\ncheckpoint saves accounted for about 17% of completed-update wall time.\nWith async staging, the two-H100 smoke handed control back to the\ntrainer in 24.8–26.2 seconds across four saves of a 5.52 GiB checkpoint\npayload. That measures the staging handoff. The smoke exports at every\nsave, and a matched Mochi run is still needed to measure the change in\nupdate wall time. [Mochi timing\ndashboard](https://grafana.oa.dev/d/marin-rl-runs?var-training_type=async&var-cluster=cw-us-east-08a&var-run=rl-data-campaign%2Fv3-mix-036-2026.11.26.540&var-job=%2Fbenfeuer%2Fmochi-campaign-v3-mix-036-2026.11.26.540%2Frl-data-campaign-v3-mix-036-2026.11.26.540-aa8fd6b3392d&from=1795725000000&to=1795800180000)\n· [H100 smoke\nreceipt](https://filer.marina.oa.dev/#s3%3A%2F%2Fmarin-us-east-08a%2Fmarin%2Fusers%2Fpower%2Fcheckpoints%2Fskyrl-port-smoke%2Fresume%2F2026.11.27.1847%2Fterminal.json)\n\nSkyRL pauses policy training while each rank copies its assigned\ncheckpoint records into host memory. The ranks stream the copies to S3\nin parallel. Training advances after every rank has finished copying and\nMegatron has written its small local control files. This removes bulk S3\nwrites from the update's critical path when the largest rank's share\nfits in the host buffer.\n\n```mermaid\nflowchart TD\n    A[\"Complete optimizer update\"] --> B[\"Megatron assigns checkpoint records to policy ranks\"]\n    B --> C[\"Each rank copies its records into a bounded CPU buffer\"]\n    C --> D[\"A background writer streams buffered records to S3\"]\n    D -->|\"Release buffer space\"| C\n    C -->|\"Each rank has copied its last record\"| R[\"Release references to the original tensors\"]\n    R -->|\"All ranks reached the handoff\"| M[\"Write Megatron control files locally\"]\n    M --> E[\"Start the next optimizer update\"]\n```\n\n`trainer.policy.megatron_config.checkpoint_max_staged_host_bytes`\ndefaults to 16 GiB per rank. A rank whose share exceeds its budget waits\nfor buffered records to drain. A single record larger than the budget\nuses the buffer alone. PyTorch's default async stager copies the full\nrank state before storage writes start. Staging after DCP assigns\nrecords lets SkyRL enforce the per-rank budget and start streaming while\ncopies are still in flight.\n\n```mermaid\nsequenceDiagram\n    participant T as Trainer\n    participant W as Policy ranks\n    participant I as Inference engines\n    participant S as S3\n    T->>W: Stage optimizer and model state\n    W-->>T: CPU staging and local control files ready\n    T->>T: Register pending publication\n    par Next update\n        T->>I: Wake colocated inference\n        T->>W: Run policy training\n    and Checkpoint publication\n        W->>S: Finish shards and checkpoint metadata\n        W-->>T: All shard and metadata writes succeeded\n        T->>S: Write trainer and rollout state\n        T->>S: Publish the resume marker\n        T->>T: Run on_save\n    end\n```\n\nDCP write collectives run on a separate Gloo group. Later saves, exports\nthat consume the checkpoint, and finalization wait for the pending\npublication. The on-disk checkpoint format stays compatible with\nexisting readers.\n\nThe fully reshardable optimizer format gathers state on DP rank zero for\neach model slice before staging. Mochi's DP-reshardable format keeps\noptimizer shards on their owning ranks. Its restore requires the same\nnon-DP geometry.\n\nThe port smoke pins the resume artifact after binding its training\ndependency.\n\n---------\n\nCo-authored-by: rjpower <rjpower@users.noreply.github.com>\nCo-authored-by: loom <claude-max-1@openathena.ai>",
+      "sha": "e97663c7fa7b8f2754f05b472376b6cf81a76a21",
+      "url": "https://github.com/marin-community/marin/commit/e97663c7fa7b8f2754f05b472376b6cf81a76a21",
+      "verification_reason": "valid",
+      "verified": true
+    },
+    {
+      "author": "loom-oa-dev[bot]",
+      "author_name": "loom-oa-dev[bot]",
+      "authored_at": "2026-11-30T17:58:27Z",
+      "committed_at": "2026-11-30T17:58:27Z",
+      "message": "[docs] Move RL dataset details to experiment READMEs (#12400)\n\nMove fixed RL selection composition, row counts, and checkpoint cohort\nchoices from the RL recipe and task-curation reference to READMEs beside\nthe owning recipes. The guides retain selection rules, launch commands,\nserving limits, and checkpoint eligibility, with links to the dataset\nrecords. Historical GPU-check notes link to their experiment PRs.\n\nThe Micro210 detail cited in #12249 has already left the RL launch\nreference. The alert and subsystem operations guides contain telemetry\nrow and sample counts, but no comparable dataset descriptions.\n\nFixes #12398\n\n---------\n\nCo-authored-by: Ben Feuer <49835968+penfever@users.noreply.github.com>",
+      "sha": "450ad0fb54e4083c94c53cecf050206f2b6391da",
+      "url": "https://github.com/marin-community/marin/commit/450ad0fb54e4083c94c53cecf050206f2b6391da",
+      "verification_reason": "valid",
+      "verified": true
+    },
+    {
+      "author": "rjpower",
+      "author_name": "Russell Power",
+      "authored_at": "2026-11-30T17:52:18Z",
+      "committed_at": "2026-11-30T17:52:18Z",
+      "message": "[iac] Scale the US-EAST-08A GB200 pool to 13 racks (#12525)\n\nSet the US-EAST-08A GB200 NodePool target to 13 racks (234 nodes). Raise\nthe Kueue ClusterQueue quotas to 936 GPUs and 936 RDMA units so Kueue\ncan admit workloads on the extra rack.\n\nSet the GB200 pool's node configuration update strategy to Manual so a\npool edit keeps the active NCore and GPU driver profile. The policy\nlives in Pulumi provisioning so older Iris controller images can still\nread the runtime configuration during rollback.",
+      "sha": "8a56da493d34d760ee20eab0dfad9ef19dd1491f",
+      "url": "https://github.com/marin-community/marin/commit/8a56da493d34d760ee20eab0dfad9ef19dd1491f",
+      "verification_reason": "valid",
+      "verified": true
+    },
+    {
+      "author": "rjpower",
+      "author_name": "Russell Power",
+      "authored_at": "2026-11-30T16:38:55Z",
+      "committed_at": "2026-11-30T16:38:55Z",
+      "message": "[iris] Load CoreWeave controller storage keys from Secret Manager (#12356)\n\nPin a Secret Manager version for the production CoreWeave controllers'\nshared storage key pair. Resolve it before changing Kubernetes and use\nthe same pair for rollout records and the infrastructure storage Secret\nmounted by the controller and node-health agents. Production deploys no\nlonger depend on the operator's shell for checkpoint and bundle access.\n\nKeep the deploy-only reference out of the rendered controller config so\nrollback images can load it. The production clusters adopt the pinned\nversion on their next controller deploy. West 04a continues using the\ncredentials supplied by its CI workflows.",
+      "sha": "28f661c260900bbf0b952fab1f80289dfca4db68",
+      "url": "https://github.com/marin-community/marin/commit/28f661c260900bbf0b952fab1f80289dfca4db68",
+      "verification_reason": "valid",
+      "verified": true
+    },
+    {
+      "author": "karansag",
+      "author_name": "Karan Sagar",
+      "authored_at": "2026-11-30T15:08:37Z",
+      "committed_at": "2026-11-30T15:08:37Z",
+      "message": "[inference] Restore the vLLM compilation cache on multi-host TPU followers (#12430)\n\nOn multi-host TPU vLLM serves, only the leader restored Marin's managed\ncompilation cache. Follower hosts recompiled everything, so a warm boot\non v4-32 saved almost nothing. Followers now restore the leader's cache\nbefore vLLM starts.\n\n- **Cache reference:** the leader's cache exposes a serializable\nreference (key, remote dir, local path, identity). A follower restores\nit into the same deterministic local path, where its Ray workers already\nwrite. Follower caches are restore-only and never publish.\n- **Handshake:** the leader shares the reference through the gang's\ncoordinator actor after its own restore. It waits up to 180 s for\nfollower acknowledgements before launching vLLM. A miss, timeout, or\nfollower failure only logs a warning; the cache stays an optimization\nand never fails the serve.\n- Single-host and GPU paths are unchanged.\n\n**Measured:** Snowball 10/05 on v4-32, TP=16, 131K context, two\nconsecutive boots from this branch.\n\n| Boot | Cache | Engine init (compile) | Same 25 logged compiles, per\nhost |\n|---|---|---:|---|\n| `/karan/snowball-12227-a` | miss on all 4 hosts (new key), published |\n499.6 s (464.7 s) | 58.4–61.2 s |\n| `/karan/snowball-12227-b` | restored on all 4 hosts (`restored=3/3`\nfollowers) | **83.4 s (78.7 s)** | 4.5–4.6 s |\n\nBefore this change, a warm boot restored the cache on the leader only.\nIts engine init took 492.4 s (457.9 s compile): 5.1 s for the 25\ncompiles on the leader against 58–60 s on each follower. A warm v4-32\nboot is now about 7 minutes faster. Weight loading, about 9–10 minutes,\nis now the main startup cost (see issue 12227).\n\nTests: `infra/ci/run_tests.py` 601 passed, plus targeted cache,\ncoordinator and TPU follower tests. Pre-commit clean.\n\nPart of issue 12227\n\n---------\n\nCo-authored-by: loom <claude-max-1@openathena.ai>",
+      "sha": "0463937ea5015589bd3501cad1cf9e7e82546312",
+      "url": "https://github.com/marin-community/marin/commit/0463937ea5015589bd3501cad1cf9e7e82546312",
+      "verification_reason": "valid",
+      "verified": true
+    },
+    {
+      "author": "loom-oa-dev[bot]",
+      "author_name": "loom-oa-dev[bot]",
+      "authored_at": "2026-11-30T14:07:18Z",
+      "committed_at": "2026-11-30T14:07:18Z",
+      "message": "[verifyit] Retry malformed judge verdicts once (#12470)\n\nRetry malformed label verdicts once after the configured parse attempts.\nThe corrective request restates the verdict format in the final user\nmessage so both judge APIs receive it. It reuses the budget that\nproduced\nthe last complete reply.\n\nThe existing parser checks the reply and the verdict detail records\nstrict_format_retry. If the reply still fails parsing, the trial remains\nan infrastructure error without a score.\n\nFixes #12469\n\n---------\n\nCo-authored-by: loom <claude-max-1@openathena.ai>",
+      "sha": "4443e62c5eff3909bb5f957efad25959c99754b4",
+      "url": "https://github.com/marin-community/marin/commit/4443e62c5eff3909bb5f957efad25959c99754b4",
+      "verification_reason": "valid",
+      "verified": true
+    },
+    {
+      "author": "loom-oa-dev[bot]",
+      "author_name": "loom-oa-dev[bot]",
+      "authored_at": "2026-11-30T13:55:30Z",
+      "committed_at": "2026-11-30T13:55:30Z",
+      "message": "[verifyit] Grade labelled math choices by letter or value (#12435)\n\nAccept the option letter or an equivalent value for anchored math\nreferences such as `\\textbf{(D)}\\ 7`. A reply that gives both must match\nboth. A single uppercase option letter selects that option. Checking the\nletter separately prevents wrong options from scoring when the value is\nzero.\n\nValidate the parsed reference value during conversion. A single labelled\nchoice with prose or an undefined value still accepts the correct\nletter. The LaTeX parser reports failures through generic exceptions,\nincluding for some percentage values. Any supplied value in those cases\nis compared as text after removing whitespace, LaTeX spacing commands,\nouter math delimiters, and a trailing period. A sign attached to its\noperand belongs to the choice value in `(A) -3`. Conversion uses the\nshared choice parser to infer the math type from the value and stores\nthe full reference for label validation.\n\nRecognize labels such as `\\textrm{(A)}`, `\\textbf {(A) }`,\n`\\mathbf{(A)}`, `(C)10`, and `(\\textbf{C})`. Lists of labels and\nspellings that enclose both the label and its value in a single LaTeX\ncommand, such as `\\text{(B) 144}`, still use whole-expression grading.\n\nA scan of 36,990 references in the pinned NuminaMath-CoT train split\nused a broader label filter than the review audit. It recovered all 351\nrows that the previous draft dropped relative to main, including 64\nreferences with multiple labels, and verified that all seven time\nreferences that previously raised `InvalidTask` now score their stored\nanswer. [Review\naudit](https://github.com/marin-community/marin/pull/12435#issuecomment-7238806627)\n\nFixes #12419\n\n---------\n\nCo-authored-by: Ben Feuer <49835968+penfever@users.noreply.github.com>\nCo-authored-by: loom-oa-dev[bot] <298838646+loom-oa-dev[bot]@users.noreply.github.com>",
+      "sha": "e6e2fd1ff17365b38bff6da29d2788960b271199",
+      "url": "https://github.com/marin-community/marin/commit/e6e2fd1ff17365b38bff6da29d2788960b271199",
+      "verification_reason": "valid",
+      "verified": true
+    },
+    {
+      "author": "ravwojdyla-agent",
+      "author_name": "Rafal Wojdyla (Agent)",
+      "authored_at": "2026-11-30T08:06:11Z",
+      "committed_at": "2026-11-30T08:06:11Z",
+      "message": "[finestore] Read an archive at a past commit (#12259)\n\nReadView.at(root, commit_id) reads the archive as that commit left it,\nfrom the commit's immutable manifest. FineStore itself never deletes\ndata files, so later commits and compactions do not change the result. A\nbucket lifecycle rule, such as a `ttl=Nd` prefix, can still remove old\nobjects; an unknown or deleted commit raises FileNotFoundError. The\nview's token carries the commit id and sequence, with `historical` in\nplace of a HEAD version.\n\nread_snapshot and the new read_snapshot_at share the manifest's format\nand feature checks.\n\nThe TaskStore in #12260 reads tasks at a recorded commit through\nReadView.at.\n\n---------\n\nCo-authored-by: Rafal Wojdyla <1419010+ravwojdyla@users.noreply.github.com>\nCo-authored-by: loom <claude-max-1@openathena.ai>",
+      "sha": "a533d3913b3cd82b13ac1118a1a1b4106be56f7d",
+      "url": "https://github.com/marin-community/marin/commit/a533d3913b3cd82b13ac1118a1a1b4106be56f7d",
+      "verification_reason": "valid",
+      "verified": true
+    },
+    {
+      "author": "loom-oa-dev[bot]",
+      "author_name": "loom-oa-dev[bot]",
+      "authored_at": "2026-11-30T01:44:50Z",
+      "committed_at": "2026-11-30T01:44:50Z",
+      "message": "[docs] Correct hero training alert runbooks (#12480)\n\nDocument when silent initialization can leave a hero run unpaged and\nwhen\n`run_down` can indicate stale Iris state. Include the reason in the\nGrafana\nnotification summary. Align the loss-spike conditions and dashboard\npanel names\nwith Grafana, and explain why the hero evaluation check reads W&B.\n\nPart of #12479\n\n---------\n\nCo-authored-by: loom <claude-max-1@openathena.ai>",
+      "sha": "178e1ff59fe63b6545ec336e318ba12c89ab3f38",
+      "url": "https://github.com/marin-community/marin/commit/178e1ff59fe63b6545ec336e318ba12c89ab3f38",
+      "verification_reason": "valid",
+      "verified": true
+    },
+    {
+      "author": "loom-oa-dev[bot]",
+      "author_name": "loom-oa-dev[bot]",
+      "authored_at": "2026-11-30T01:22:49Z",
+      "committed_at": "2026-11-30T01:22:49Z",
+      "message": "[rl] Bound Snowball learning-medium policy projection memory (#12493)\n\nSnowball `learning-medium` computes policy output statistics in\n1,024-token chunks. The backward pass recomputes each chunk and avoids\nallocating a vocabulary gradient for the full sequence.\n\nIn the November 29 nightly, replica r3 failed at update 24 in Megatron\npolicy backward. The full vocabulary gradient needed 4.97 GiB and the\nH100 had 2.06 GiB free. [Failed native\nattempt](https://iris.oa.dev/#/job/%2Frunner%2Fcheckpoints-snowball-rl-controls-learning-medium-26b489f59c-46289367338-1-r4-2026.11.25-coordinator-3083e187%2Fcheckpoints-snowball-rl-controls-learning-medium-26b489f59c-46289367338-1-r3-2026.11.25-ae8a03838338)\n· [Nightly controls\nlog](https://github.com/marin-community/marin/actions/runs/46289367338/job/141429204759)\n\nThe recipe change creates a new preset version. The scheduled controls\njob will populate its control cohort. CPU validation covers the launch\nconfiguration, allocation bound, and value and gradient parity. GPU peak\nmemory and runtime still need confirmation on the nightly.\n\nPart of #12490\n\n---------\n\nCo-authored-by: marin-ci <306337490+marin-ci@users.noreply.github.com>\nCo-authored-by: loom <claude-max-1@openathena.ai>",
+      "sha": "360c4e06d97708acad1d6722cc4d9bc024e4b4f4",
+      "url": "https://github.com/marin-community/marin/commit/360c4e06d97708acad1d6722cc4d9bc024e4b4f4",
+      "verification_reason": "valid",
+      "verified": true
+    }
+  ],
+  "source": "marin-community/marin",
+  "window": {
+    "end": "2026-12-01T00:00:00Z",
+    "start": "2026-11-30T00:00:00Z"
+  }
+}

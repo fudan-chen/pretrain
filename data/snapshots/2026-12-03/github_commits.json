@@ -1,0 +1,263 @@
+{
+  "commit_count": 23,
+  "commits": [
+    {
+      "author": "chrismc91",
+      "author_name": "chris",
+      "authored_at": "2026-12-03T23:04:08Z",
+      "committed_at": "2026-12-03T23:04:08Z",
+      "message": "[eval] Score a rejected output file as a submission failure (#12759)\n\nAn agent output file larger than the 1 MiB per-file capture limit, or\none that is not a regular file, raised a plain `RuntimeError` from\nShellbox's download and aborted the whole evaluation; for example, a\nBixBench episode wrote an oversized `answer.txt`. Shellbox now raises\n`DownloadRejected` for these files, naming the path and its size or tar\ntype, and the rollout engine grades that attempt as a submission failure\nwith reward 0 without calling the grader, as Harbor would score an\nanswer its grader cannot use. Other download errors still propagate.\nShellbox checks file sizes before archiving, so this holds for a file of\nany size; exceeding the 1,024-file or 16 MiB total budget still\ninterrupts grading.\n\nAn output path that is a symlink is captured from its target under the\ndeclared path, as Harbor grades the file in place. A link that does not\nlead to a file or directory rejects the output. The machine's execution\nuser resolves and reads the link, so it reaches nothing the agent could\nnot read itself.\n\n---------\n\nCo-authored-by: loom <claude-max-1@openathena.ai>",
+      "sha": "cb9b2db0648647b7b19036a9bb490a20ceb0aed6",
+      "url": "https://github.com/marin-community/marin/commit/cb9b2db0648647b7b19036a9bb490a20ceb0aed6",
+      "verification_reason": "valid",
+      "verified": true
+    },
+    {
+      "author": "chrismc91",
+      "author_name": "chris",
+      "authored_at": "2026-12-03T23:04:03Z",
+      "committed_at": "2026-12-03T23:04:03Z",
+      "message": "[shellbox] Report Daytona failures as retryable lost connections (#12602)\n\nA Daytona fault during one attempt could end a whole evaluation: the\nSDK's error escaped the machine and the evaluation treats an unknown\nerror as permanent. Faults of a started sandbox now surface as\nConnectionError, which is recorded against the attempt and retried on\nresume. They cover HTML error pages, failed toolbox authentication,\nplain-text 404s, dropped process streams, and runner Docker daemon\nfailures. A request the toolbox rejected in its own JSON format still\nsurfaces as that rejection, except Daytona's reports of an unresolved\ncontainer IP and of a failed container inspection.\n\nCreation now retries a request that failed in transit, or a gateway\nerror, up to three times in place under the sandbox's caller-chosen\nname, so a create Daytona already accepted is found through the name\nconflict instead of duplicated. Only after the third retry fails does it\nsurface as ConnectionError. A TLS certificate verification failure at\ncreation cannot succeed on retry and stays a permanent\nDaytonaConnectionError. Creation also repeats its first commands until\nthe startup deadline when a sandbox answers slowly, including Daytona's\n408 for a command that outlasts its execution limit, instead of failing\non the first request timeout. This replaces #12447.",
+      "sha": "fa1acb64b7a5b767df59056ad436eb179e9d4ba6",
+      "url": "https://github.com/marin-community/marin/commit/fa1acb64b7a5b767df59056ad436eb179e9d4ba6",
+      "verification_reason": "valid",
+      "verified": true
+    },
+    {
+      "author": "HRL9000",
+      "author_name": "HRL9000",
+      "authored_at": "2026-12-03T22:43:37Z",
+      "committed_at": "2026-12-03T22:43:37Z",
+      "message": "[grafana] Show chips allocated per band and user, per cluster and chip type, on a Fleet utilization dashboard (#12761)\n\nA new Fleet utilization dashboard shows who the fleet's accelerators are\nallocated to over up to 14 days, in two charts side by side: mean chips\nallocated per bucket by priority band, and by user. Each chart has one\nrow per cluster and chip type. The dashboard has no cluster or chip-type\ndropdown: both charts always show every row, so they keep the same\nheight. Allocated means chips of running Iris task attempts; chips\npresent on nodes (held) and chips doing work (busy) are not shown here.\n\nBoth charts are a new `allocation` view of the `marin-infra-panel`\nplugin, the plugin that draws Cluster capacity and the SM utilization\nraster. Each row stacks mean chips allocated per bucket as continuous\nstepped areas over a shared UTC time axis. A row is scaled to its own\npeak, which its label gives, so chips of different types are never added\ntogether. Hovering shows the band or user, its chips, the row, the\nbucket's total and the bucket's start and end. Bands keep a fixed order\nand colour. A bucket in which a row has no chips draws as zero. The user\nchart names the nineteen users with the most chip-hours in the buckets\nthe chart shows, and everyone else is \"other users\". A named user's\ncolour comes from a hash of the user name, so it does not change with\nthe user's rank when the range changes; it can change only when another\nnamed user's hash takes the same colour first. The plugin version goes\nfrom 1.0.0 to 1.1.0: Grafana requests the module as\n`module.js?_cache=<version>` with a one-hour cache, and on a local\npreview a browser kept drawing the first build of this view after the\nplugin was rebuilt at the same version.\n\nBoth charts read one new bridge route,\n`/finelog/marin/v1/fleet/allocated`, served only by the hub. It reads\neach attempt's newest `task_attempts` row, and its job's newest\n`job_config` and `jobs` rows, within 14 days of the range. An attempt is\nallocated its job's chips from its `started_at` to its `finished_at`, or\nto the range end while it still runs. The hub returns the attempts\nclipped to the range and grouped by attributes and interval; the bridge\nspreads them over the buckets, and both charts are views\n(`by_cluster_band`, `by_cluster_user`) of that one cached result. A dead\nworker can leave its attempt \"running\" with no finish time: 38 such\nattempts on CoreWeave, holding 176 chips, had written no usage sample\nfor over 3 days while their clusters were forwarding. So an attempt\nwithout a finish time counts only if it wrote an `iris.task` usage\nsample in the 10 minutes before the range end; the others are left out,\nand the dashboard does not show them. Usage samples carry no submission,\nand a reused job name repeats task and attempt numbers, so only the\nnewest-started attempt of a task can claim them. Attempts of a job with\nno config row, or of an accelerator job whose config stores 0 chips per\ntask, are left out too. The route rejects a range over 14 days;\ncontroller rows start on 2026-11-21, so on 2026-12-03 a 14-day range\nshows about 12.5 days of data. The dashboard opens on 6 hours with\nauto-refresh off. The charts drop buckets the range covers only in part,\nand a newest bucket ending within 2 minutes of the range end, so\nattempts not yet forwarded to the hub do not draw a drop; a cluster\nfurther behind in forwarding attempt rows still reads wrong at the right\nedge.\n\nKnown inaccuracies:\n\n- TPU chips are counted per host.\n- An attempt whose worker died during the range is not counted at all,\nincluding the time it ran.\n- If a cluster stops forwarding usage samples to the hub for more than\n10 minutes, as two did for hours on 2026-12-01, every unfinished attempt\non it is dropped for the whole range, not only at the edge: a 14-day\nview loses all of that cluster's long-running jobs, and the dashboard\ndoes not show them.\n- An attempt whose newest row is more than 14 days before the range is\nmissed.\n\nOver a fixed 6-hour window (11:00 to 17:00 UTC on 2026-12-02), the same\nchip-hours computed from usage samples differ by +0.5% for GPUs (9,114\nagainst 9,065) and -2.8% for TPUs (4,312 against 4,435). For TPUs both\nsee the same 841 jobs with the same task counts, so the gap is in\ndurations, largest on short jobs. That fits the samples rounding each\nattempt up to whole 2-minute bins, but this was not measured.\n\nHub query time for the route's source query on 2026-12-02, across all of\nthe day's runs of this query and its earlier drafts, one query at a\ntime:\n\n| Range | Runs | Time |\n|---|---|---|\n| 15 minutes | 7 | 5.4 to 14.0 s in six, and one past the bridge's 20 s\ntimeout |\n| 6 hours | 6 | 4.6 to 11.5 s |\n| 1 day | 2 | 6.1 to 6.6 s |\n| 7 days | 4 | 6.0 to 12.9 s |\n| 14 days | 1 | 12.3 s (2026-12-03, 58,631 rows) |\n\nThe spread at one range, 5.4 s to over 20 s at 15 minutes, is larger\nthan any difference between ranges: most of the cost is the 14-day\nlookback, which every range reads. The cause of the spread is not known;\nother load on the hub is a guess, not measured. A load past the timeout\nshows a server error on the panels. An earlier draft of this route,\nwhich scanned usage samples and was capped at 6 hours, loaded 15 minutes\nin about 2 s on 2026-12-01; that same scan took 3.7 to 11.2 s at 6 hours\non 2026-12-02. CI checks the route's SQL on DuckDB; the hub's own engine\nwas checked only by these timed live runs.\n\nThe source query keeps the cluster so that each cluster gets its own\nrow. Single runs ending now on 2026-12-03, beside the same query without\nthe cluster column:\n\n| Range | With cluster | Without cluster |\n|---|---|---|\n| 15 minutes | 10.7 s | 9.4 s |\n| 6 hours | 8.9 s | 9.3 s |\n\nBoth are within the spread above.\n\nNot covered: the charts plot chips allocated, not capacity, so there is\nno \"Free\" band and no share of capacity held. That needs each cluster's\nchip capacity over time, which the route does not read; it is a\nfollow-up.\n\nTests: Python tests check that two clusters with the same chip type give\ntwo rows and that \"other users\" holds every chip not allocated to a\nnamed user. Jest tests cover the rows and peaks, the fixed band order,\ncolours that stay with a user when ranks swap, a legend that wraps on a\nnarrow panel, and the hover contents. A provisioning test checks that\nboth panels request exactly the configured clusters and the bridge's\nchip types, so a new cluster fails CI until the dashboard lists it.\n\n\n`test_coreweave_storage_headroom_warns_when_quota_may_run_out_within_72_hours`\nin `infra/grafana/tests/test_provisioning.py` fails intermittently, with\n`At index 1 diff: ('US-EAST-08A', 'STANDARD') != ('US-EAST-04A',\n'STANDARD')`. It failed in one CI run on this PR, and a rerun passed. It\nfailed in two local full runs on b6a83b7702, which does not contain the\nchart change, and passed when run alone.\n\n---------\n\nCo-authored-by: loom <claude-max-1@openathena.ai>",
+      "sha": "f63d7385f1ec786cc4796d20f5e5def683c466fa",
+      "url": "https://github.com/marin-community/marin/commit/f63d7385f1ec786cc4796d20f5e5def683c466fa",
+      "verification_reason": "valid",
+      "verified": true
+    },
+    {
+      "author": "chrismc91",
+      "author_name": "chris",
+      "authored_at": "2026-12-03T21:23:48Z",
+      "committed_at": "2026-12-03T21:23:48Z",
+      "message": "[evals] Keep Pi episodes running through slow turns and dash-led tasks (#12752)\n\nPi 0.87 uses `httpIdleTimeoutMs`, five minutes by default, for HTTP\nheaders, response bodies, and provider requests. The model relay buffers\nheaders until a turn completes, so Pi timed out on long turns and\nretried while the first request was still running. Set\n`httpIdleTimeoutMs` to 0 so the rollout's model-turn deadline governs\nthose requests.\n\nPut the task instruction after `--`. Pi previously parsed a leading dash\nas an option and exited before its first request. Terminal-Bench 2.1's\n`pytorch-model-recovery` starts with “- You are given a PyTorch state\ndictionary”.\n\nPut stderr and the tail of Pi's JSON event stream before the command,\nwhere they fit in the failure record. Before the first completed model\nturn, report Pi's ordinary exit error directly and use a retryable\n`ConnectionError` when the final assistant event reports a transport\nfailure. This applies even if the context-budget extension already\ntokenized the prompt successfully.\n\nReplace the Harbor command snapshot with a test that executes Pi's\nlaunch command and checks its settings and error handling.\n\nBump the Pi harness revision to `2026.12.03.1` so Pi runs use new\nidentities.\n\n---------\n\nCo-authored-by: loom <claude-max-1@openathena.ai>\nCo-authored-by: Karan Sagar <1545121+karansag@users.noreply.github.com>",
+      "sha": "6d10c4eb375f003b5b4ce7d9b823d96b78d5c29d",
+      "url": "https://github.com/marin-community/marin/commit/6d10c4eb375f003b5b4ce7d9b823d96b78d5c29d",
+      "verification_reason": "valid",
+      "verified": true
+    },
+    {
+      "author": "chrismc91",
+      "author_name": "chris",
+      "authored_at": "2026-12-03T21:23:34Z",
+      "committed_at": "2026-12-03T21:23:34Z",
+      "message": "[finestore] Release large object payloads after they commit (#12609)\n\nCommitted objects larger than the inline limit stayed in memory for the\nlife of the process, because PyArrow keeps a reference to each\nmemoryview it converts. FineStore now splits them into bytes slices.\nStored bytes are unchanged.",
+      "sha": "e582635955b85c27e036afc3b9058c32586b32c8",
+      "url": "https://github.com/marin-community/marin/commit/e582635955b85c27e036afc3b9058c32586b32c8",
+      "verification_reason": "valid",
+      "verified": true
+    },
+    {
+      "author": "davidlundgren",
+      "author_name": "David Lundgren",
+      "authored_at": "2026-12-03T21:14:52Z",
+      "committed_at": "2026-12-03T21:14:52Z",
+      "message": "[sft] Seed special-token LM-head rows from anchors in checkpoint prep (#12656)\n\nEnable multiple row initialization approaches in\n`prepare_checkpoint.py`.\n* AnchorRowInit({token: anchor})` copies each listed LM-head row from\nits anchor and keeps the input embeddings\n* The existing per-column mean/std draw becomes `MeanRowInit(token_ids,\nseed)",
+      "sha": "401dadcc6ce2049f824ab6f70cca44226b4695d7",
+      "url": "https://github.com/marin-community/marin/commit/401dadcc6ce2049f824ab6f70cca44226b4695d7",
+      "verification_reason": "valid",
+      "verified": true
+    },
+    {
+      "author": "davidlundgren",
+      "author_name": "David Lundgren",
+      "authored_at": "2026-12-03T20:48:46Z",
+      "committed_at": "2026-12-03T20:48:46Z",
+      "message": "[sft] Prepare checkpoints from object-store and local HF dirs (#12760)\n\nAllow `prepare_checkpoint_step()` to stream from HF or local dirs.",
+      "sha": "13a67f7916d5ec2df9df8cda20c8a64e21c4148a",
+      "url": "https://github.com/marin-community/marin/commit/13a67f7916d5ec2df9df8cda20c8a64e21c4148a",
+      "verification_reason": "valid",
+      "verified": true
+    },
+    {
+      "author": "davidlundgren",
+      "author_name": "David Lundgren",
+      "authored_at": "2026-12-03T19:51:41Z",
+      "committed_at": "2026-12-03T19:51:41Z",
+      "message": "[levanter] Add an optimizer config that scales special-token updates (#12625)\n\nThis PR adds an optimizer config that can scale special tokens (a\n[refactor](https://github.com/marin-community/marin/pull/12284#issuecomment-7326486934)\nof @penfever's #12284)\n\nSFT runs opt in by setting `SFTSpec.optimizer` to\n`SpecialTokenScaledAdamConfig(<Adam fields>, token_ids=...,\nmultiplier=...)`, which scales the chosen special tokens' embedding-row\nand LM-head-column updates to match the √32 scale of the 10.05 and\nExperiment 6 Snowball SFT recipes. `train_lm`, the SFT launcher and the\nmodel's forward pass are unchanged; seeding those rows belongs to the\ninitializer checkpoint, in #12656.\n\n<details>\n<summary>Full description</summary>\n\n`SpecialTokenScaledAdamConfig` is an `AdamConfig` subclass, registered\nas `adam_special_token_scaled`, that multiplies the listed tokens' Adam\nsteps by `multiplier`. The scale applies to Adam's normalized step,\nbefore weight decay and update clipping, so it raises those rows'\neffective learning rate while weight decay stays the same for every row\nand `update_rms_clipping` or `clip_update_norm` sees the scaled rows.\nLearning rate, schedule and weight decay are the ordinary Adam fields.\nAny model whose update tree implements `SupportsTokenUpdateScale` can\nuse it; Snowball does, and any other model raises on the first step.\n\nIt subclasses `AdamConfig` instead of wrapping a base `OptimizerConfig`:\ndraccus expands every registered optimizer's fields into command-line\nflags, so an optimizer nested inside an optimizer expands without end.\nThe cost is that the scale works only with Adam, which is what\nExperiments 6 and 7 train with. The config round-trips through\n`draccus.parse` from a file, which the pod launch path needs.\n\nThe scale is stateless, so the optimizer keeps Adam's state structure:\nlearning-rate logging and checkpoints behave as they do for plain Adam.\n\nThe scale has weak evidence behind it. In #12473, a matched 150-update\nSnowball pair at 1× and 16× special-token Adam LR moved Clean-14\nMicro210 by +0.26 pp, inside the repeat spread. It is here so Experiment\n7 (#12626) can reproduce Experiment 6; a baseline recipe can use plain\n`AdamConfig`.\n\nOne difference from Experiment 6 remains. That recipe multiplied the\nfinal update, so with `weight_decay=0.1` its special-token rows decayed\n√32 times faster than the rest. Here they decay at the same rate as\nevery other row.\n\nEarlier revisions also reseeded the LM-head columns at load time, gated\nthe initial loss against a recorded reference, logged batch and dispatch\ncounts, and froze router biases. The reseed moved to checkpoint prep.\nThe gate checks the Experiment 6 port once and does not belong in\n`train_lm`. Snowball's router bias only selects experts through `top_k`,\nreceives zero gradient, and Adam leaves it unchanged, so the freeze was\na no-op.\n\n</details>\n\n---------\n\nCo-authored-by: David Lundgren <4246705+davidlundgren@users.noreply.github.com>",
+      "sha": "c23048b451bd552d8ffbc19a2aab2d9edc460d19",
+      "url": "https://github.com/marin-community/marin/commit/c23048b451bd552d8ffbc19a2aab2d9edc460d19",
+      "verification_reason": "valid",
+      "verified": true
+    },
+    {
+      "author": "chrismc91",
+      "author_name": "chris",
+      "authored_at": "2026-12-03T19:46:10Z",
+      "committed_at": "2026-12-03T19:46:10Z",
+      "message": "[evals] Score ARC-AGI-2 on pass@2 (#12658)\n\nARC-AGI-2's official score lets a model make two attempts at each test\ninput and counts the input as solved if either attempt is correct\n(pass@2). Marin already runs two attempts per input but reported only\npass@1, the share of single attempts that are correct, so its ARC\nnumbers could not be compared with published ones.\n\nA protocol metric now declares how an item's trials combine:\n`trial_aggregation` is `MEAN` (every metric until now) or `MAX`. A\nmetric is then fully described by the graded score it reduces, the\nprotocol's trial count and that aggregation. Under `MAX` the summary\ntakes each item's best trial, counting an item only when all of its\ntrials scored, and then reduces over items as before, so over a binary\nscore and k trials it is pass@k. A `MAX` metric must be binary. Graders,\nsamples and EvalDash's samples page are unchanged: each attempt carries\nits own graded score. `trial_aggregation` is left out of a protocol's\nJSON at `MEAN`, so every other benchmark's identity is unchanged.\n\nARC-AGI-2 declares one metric, `accuracy`, aggregated by `MAX` over its\ntwo attempts, with the existing per-task weighting. Its leaderboard\nvalue is therefore ARC Prize's pass@2. The protocol each run stores\ncarries `trial_aggregation: max` beside its two trials, and the\nbenchmark's docstring says so. The grader scores `accuracy`, so a\nsecond, mean-over-attempts number would need a second graded name. ARC\nkeeps protocol version 2026.11.19: the protocol, metrics included, is\nhashed into the corpus identity, so pass@2 runs get their own corpus and\nare not compared with earlier pass@1 runs. Runs of the unmerged\n`marin-2026-11-30` eval policy stored an earlier shape of this metric;\ntheir descriptors and records are rewritten once after this merges,\noutside the repository.\n\nRollout order: EvalDash scores curated runs with the `evalrecords` and\n`taskcompendium` baked into the Marina image, and an older image's\n`Metric` rejects the new field, so the image must be redeployed with\nthis change before pass@2 ARC runs reach EvalDash, or those runs fail to\ningest.\n\n---------\n\nCo-authored-by: loom <claude-max-1@openathena.ai>",
+      "sha": "6b79420343d70dda6b56ea7185a780eca4b8852d",
+      "url": "https://github.com/marin-community/marin/commit/6b79420343d70dda6b56ea7185a780eca4b8852d",
+      "verification_reason": "valid",
+      "verified": true
+    },
+    {
+      "author": "davidlundgren",
+      "author_name": "David Lundgren",
+      "authored_at": "2026-12-03T18:38:52Z",
+      "committed_at": "2026-12-03T18:38:52Z",
+      "message": "[evals] Add hinted GSM8K base completion evals (#11905)\n\nThis PR adds a hinted variant of GSM8K, as per the \"Hinted Scaling Laws\"\npaper. Results from the paper were replicated.\n\nPart of #11866. Part of #9541.\n\n<details>\n<summary>Full description</summary>\n\nAdd hinted GSM8K base-model completion evals for Hinted Scaling Laws\n([arXiv 2611.02270](https://arxiv.org/abs/2611.02270)). There is an\nunhinted protocol and one protocol per hint method. A hinted protocol\nhas one row per (problem, H) for H = 0.1 … 1.0. Items are grouped by\n`hint_method` and `hint_level`, so the reducer reports per-level scores\nsuch as `hint_level=0.3/accuracy`. Each row's evidence keeps the problem\nid, reference id and reference text, the hint text, and the shot count.\n\n| `--evals` key | Rows | Trials |\n|---|---|---|\n| `gsm8k-hinted-none` | 256 | 64 |\n| `gsm8k-hinted-truncation` | 2,560 | 32 |\n| `gsm8k-hinted-masking` | 2,560 | 32 |\n\nThe protocols follow the paper's code\n([tatsu-lab/hinted-scaling-laws@c0490e53](https://github.com/tatsu-lab/hinted-scaling-laws/tree/c0490e53ba8eae58bf5375f6b56956f0d57dad30)):\nthe first 256 test problems of `openai/gsm8k@740312ad`, five shots. The\npaper's construction differs from a prefilled answer:\n- Every block, exemplars included, carries a `Hint:` line with that\nblock's reference degraded at level H. The model then writes a full\nanswer after `Answer:`, and the scorer sees only the completion.\n- Truncation keeps the first ⌈H·n⌉ words of the reference and replaces\nstandalone copies of the final answer with `<mask>`. Masking keeps a\nseeded H fraction of words and replaces the rest with `<mask>`.\n- References keep their `<<…>>` calculator annotations; only the `####\nN` line is removed.\n- Sampling is fixed for every model: temperature 0.4, top_p 1.0,\nmax_tokens 512, top_k 1000 when hinted and off at H = 0. The Tatsu Lab\ngrader compares the first number marked by `####`.\n\nValidation:\n- **Prompts:** all 5,376 compiled requests match the paper's released\nprompts\n([suzeva/hinted-benchmarks@3d3d42c4](https://huggingface.co/datasets/suzeva/hinted-benchmarks))\nbyte for byte, and problem ids line up with the paper's per-problem\nresults. An independent grader review confirmed the prompts and the\nscoring rule.\n- **Full population (#11868):** fresh Delphi rollouts with these prompts\nand this scorer, on 12 rungs from 3e18 to 1e23 and the original seed,\nmatch the paper's released rollouts. 251 of 252 cells are within 3σ,\nwith a median per-problem correlation of 0.96. Fits on those rollouts\nreproduce the paper's forecasts.\n- **Run path:** that run sampled served models directly. The curated\ndriver is too slow for 180k attempts per rung until #11918 lands, so\nthese catalog entries have not yet completed a run through it.\n\nThe tests take their expected values from the paper wherever it has one:\nhinted prompts rendered by the paper's code on synthetic rows, the\npaper's scorer test cases, and its redaction behaviour.\n`test_hinted_publication.py` publishes a synthetic corpus through the\ncatalog. It is the only check that rows carry the `hint_method` and\n`hint_level` groups the per-level scores depend on, together with their\nreference evidence and scorer config.\n\nA blinded audit of 100 references found no `####` markers. The answer\nstill appears in 14 prompts at truncation H = 1, because the paper's\nredaction skips an answer followed by a period. We keep that behaviour\nso results stay comparable with the paper.\n\nThe MATH-500 variant is in #12530, stacked on this PR.\n\n</details>\n\n---------\n\nCo-authored-by: David Lundgren <4246705+davidlundgren@users.noreply.github.com>",
+      "sha": "a699d50007bb0ca2ea0fd947db4db778bb8e47f0",
+      "url": "https://github.com/marin-community/marin/commit/a699d50007bb0ca2ea0fd947db4db778bb8e47f0",
+      "verification_reason": "valid",
+      "verified": true
+    },
+    {
+      "author": "loom-oa-dev[bot]",
+      "author_name": "loom-oa-dev[bot]",
+      "authored_at": "2026-12-03T18:28:19Z",
+      "committed_at": "2026-12-03T18:28:19Z",
+      "message": "[grafana] Count idle and Scavenger capacity on Reno and 02A (#12833)\n\nThe H100 capacity alert previously counted every Batch allocation and\nwarned on both clusters while Batch jobs occupied most GPUs.\n\nEvaluate the existing 40% threshold using idle and Scavenger-held\ncapacity on cw-rno2a and cw-us-east-02a. Include Batch in the\nnotification breakdown so operators can still see what holds capacity.\n\n---------\n\nCo-authored-by: loom <claude-max-1@openathena.ai>",
+      "sha": "3e3756dcb2c2d68727f1668d281c0df25511a306",
+      "url": "https://github.com/marin-community/marin/commit/3e3756dcb2c2d68727f1668d281c0df25511a306",
+      "verification_reason": "valid",
+      "verified": true
+    },
+    {
+      "author": "penfever",
+      "author_name": "Ben Feuer",
+      "authored_at": "2026-12-03T18:21:46Z",
+      "committed_at": "2026-12-03T18:21:46Z",
+      "message": "[rl] Record the math_tir de-duplicated v11 campaign release (#12823)\n\nPin the new de-duplicated math_tir release as an inventory\ncampaign-release entry.\n\nThe math_tir Boxed v11 release\n(open-athena/nemotron-ultra-rlvr1-math-tir-boxed-v11-20261202-v1 @\n932028430a) carries 5,591 rows of which 4,090 are exact upstream repeats\nthat Nemotron-RL-Ultra-Training-Blends publishes under different\nprovenance. The new release\nopen-athena/nemotron-ultra-rlvr1-math-tir-boxed-v11-dedup-20261203-v1 @\ndddb6e9278488647988ff03e27b174c2b86bda47 (private) holds the 1,501\nfirst-of-group survivors: rows are grouped by the taskcompendium\ndeduplication_key and the first row of each group in source order is\nkept, with every survivor's bytes unchanged. Selection-time dedup\npreviously collapsed the release to the same 1,501 tasks, so the\ntraining population is unchanged.\n\nThe release was built in-region on 08a from the v11 pin with existing\ntooling; the build verified the pinned parent read-back, per-row\nchecksums, TaskSpec parse of every row, group selection with no\nconflicting references, and a full read-back of the published release\n(sha256, row count, row checksums). Nine of the 40 parent rows that fail\nclosed on their own reference survive deduplication; they are retained.\nThe release manifest and per-group lineage receipts record the kept and\ndropped rows.\n\nThe entry is pipeline-less (Inventory status): its admission lives in\nthe release itself and it is never re-converted, and the\nsource-acceptance suite holds every pipeline-less entry to that\ncontract.\n\n---------\n\nCo-authored-by: penfeuer <penfeuer@users.noreply.github.com>\nCo-authored-by: loom <claude-max-1@openathena.ai>",
+      "sha": "0782c636b286f607a73d67d3b958155fcd645f11",
+      "url": "https://github.com/marin-community/marin/commit/0782c636b286f607a73d67d3b958155fcd645f11",
+      "verification_reason": "valid",
+      "verified": true
+    },
+    {
+      "author": "HRL9000",
+      "author_name": "HRL9000",
+      "authored_at": "2026-12-03T17:29:48Z",
+      "committed_at": "2026-12-03T17:29:48Z",
+      "message": "[finelog] Decompose substring needles into trigrams once per query (#12672)\n\nThis PR makes 2 changes to make substring pruning using trigram more\nperformant:\nSubstring pruning now splits each needle into its distinct trigrams once\nper query, when the query's filters are read, instead of once per\nsegment. Before, trigram pruning re-split every needle for each segment\nit checked.\nA query literal is now split by sorting and deduplicating its 3-byte\nwindows, and each segment only checks those trigrams against its blooms.\nBefore, each split allocated and scanned a 2 MiB bitset just to\ndeduplicate a few 3-byte windows. Literals over 64 KiB still use the\nbitset, so memory stays bounded for a literal as large as the message\nlimit. The bitset is still used to build the index.\n\nIn two live `perf` captures (60 s and 30 s) on the `finelog-marin` hub\nbefore this change, `needle_trigrams` took 76-82% of `finelog-read`\nworker CPU and 11-34% of total server CPU, while the `keep_mask_over`\nbloom checks took 2.6-3.5% of `finelog-read` CPU. Linux page faults on\nthe per-segment 2 MiB bitset allocation accounted for 28-29% of the\n`needle_trigrams` samples.\n\nTimed in process, a split takes 22 ns for a 6-byte literal and 1.5 µs\nfor a 192-byte one, against 96-100 µs with the bitset. The listing scan\nextracts needles only when segment indexes are enabled and segments\nremain, as the object-store scan already did.\n\n`log_query_bench` on a generated corpus: 4 M rows in 8 segments of 500 k\nrows, 30-odd spans each. Each figure is the median of three rounds of\np50 over 20 iterations, on a fresh copy of the corpus per run. Every\nquery returned the same rows on both binaries.\n\n| query | p50 before | p50 after |\n|---|---|---|\n| job_last_timestamp | 13.5 ms | 5.3 ms |\n| job_line_count | 9.9 ms | 3.4 ms |\n| job_task_keys | 11.0 ms | 3.8 ms |\n| job_first_error | 17.4 ms | 8.7 ms |\n| job_tail | 13.1 ms | 7.4 ms |\n| job_text_search | 15.7 ms | 7.9 ms |\n| job_source_split | 10.8 ms | 4.1 ms |\n| job_recent_window | 19.4 ms | 9.1 ms |\n| user_prefix_tail | 30.1 ms | 16.1 ms |\n| task_tail | 18.0 ms | 9.2 ms |\n| global_text_search | 43.7 ms | 45.7 ms |\n| source_rollup | 2.4 ms | 1.9 ms |\n\nThe queries scoped by `key` roughly halve. `global_text_search` reads\nevery segment for a common string, so its time is dominated by the scan\nand does not change.\n\nA best case: 2,000 object-backed segments of 200 rows, one span each,\nbehind a local S3 emulator with no added latency. Every needle is\nabsent, so all 2,000 segments are pruned and none is read. The table\ngives server CPU and median wall time per query over 20 runs; \"after\" is\nthe mean of two runs taken either side of the \"before\" run. That build\nraised the compaction merge trigger to keep the segments separate; that\nsetting is not part of this PR.\n\n| needles | CPU before | CPU after | wall before | wall after |\n|---|---|---|---|---|\n| 1 | 1.16 s | 0.15 s | 105 ms | 36 ms |\n| 2 | 2.65 s | 0.17 s | 206 ms | 35 ms |\n| 4 | 5.64 s | 0.20 s | 414 ms | 37 ms |\n| 8 | 10.57 s | 0.26 s | 826 ms | 41 ms |\n\nFor the planning cost of literals on an unindexed column, `EXPLAIN` was\ntimed over the same 2,000 segments. Planning takes 25-26 ms before and\nafter. One equality literal makes no difference above run-to-run noise,\nand eight ANDed `contains()` literals on that column matched the base\nbuild in the one round free of outside load. The in-process split timing\nabove is the direct measure.\n\nThe before/after timings above come from release builds on macOS over\ngenerated data, where the server's jemalloc allocator behaves\ndifferently from Linux.\n\n---------\n\nCo-authored-by: loom-oa-dev[bot] <298838646+loom-oa-dev[bot]@users.noreply.github.com>",
+      "sha": "7c26cf1467f78de68379c974808c78e54b3cd22f",
+      "url": "https://github.com/marin-community/marin/commit/7c26cf1467f78de68379c974808c78e54b3cd22f",
+      "verification_reason": "valid",
+      "verified": true
+    },
+    {
+      "author": "loom-oa-dev[bot]",
+      "author_name": "loom-oa-dev[bot]",
+      "authored_at": "2026-12-03T17:15:22Z",
+      "committed_at": "2026-12-03T17:15:22Z",
+      "message": "[grafana] Alert on idle or preemptible Iris GPU capacity (#12805)\n\nPost a Grafana warning to Slack when idle, Batch-held, and\nScavenger-held GPUs together exceed 40% of capacity for 30 minutes.\nEvaluate each cluster and chip type every five minutes and show all\nthree counts in the Slack message.\n\nRead capacity from Iris federation snapshots. Evaluate Kubernetes peers\nwith a fresh, supported snapshot and a positive capacity total. The\ncounts reflect scheduler allocation and can differ from measured GPU\nactivity.\n\n---------\n\nCo-authored-by: loom <claude-max-1@openathena.ai>",
+      "sha": "152e06e0f09756781a862a22b6fd6b0a294fda38",
+      "url": "https://github.com/marin-community/marin/commit/152e06e0f09756781a862a22b6fd6b0a294fda38",
+      "verification_reason": "valid",
+      "verified": true
+    },
+    {
+      "author": "chrismc91",
+      "author_name": "chris",
+      "authored_at": "2026-12-03T17:11:41Z",
+      "committed_at": "2026-12-03T17:11:41Z",
+      "message": "[evals] Let a run select a fixed item subset (#12657)\n\nA curated evaluation can cap how many items it runs (`run.limit`), but\nit cannot say which ones. A small directional suite needs the same\nchosen items on every checkpoint, and a limit only takes the first items\nof the cohort order.\n\nAn evaluation's `run` block now takes `source_rows` beside `limit`. A\nsource row is the corpus row identifier the selection ledger records for\neach item, such as `data/train-00000-of-00001.parquet:7`. With\n`source_rows`, selection keeps only the listed rows and records every\nother row as excluded with reason `source_rows`; one list can span a\nbenchmark's partitions, and a listed row that no partition holds stops\nthe run before any attempt is sent. The run opens each corpus once, so\nthat check reuses the rows selection reads.\n\n```yaml\nevaluations:\n  ifbench-subset:\n    benchmark: ifbench\n    run:\n      source_rows: [\"data/train-00000-of-00001.parquet:0\", \"data/train-00000-of-00001.parquet:7\"]\n```\n\nThe setting is curated, so a subset run gets its own run ID and never\nreuses a full run's results. Unset, it is left out of the settings\nrecord, so existing run IDs do not change; the launch test checks both.\nA subset run's coverage reports the smaller of its limit and its list's\nsize as its item cap.\n\nThis is the item mechanism of the `marin-2026-11-30` mini (#12667). A\ntrial count stays a protocol fact: a suite that wants fewer trials\nselects a protocol variant its benchmark publishes.\n\n---------\n\nCo-authored-by: loom <claude-max-1@openathena.ai>",
+      "sha": "603e7a44291aee7fb6c863666542a8f825f3c69f",
+      "url": "https://github.com/marin-community/marin/commit/603e7a44291aee7fb6c863666542a8f825f3c69f",
+      "verification_reason": "valid",
+      "verified": true
+    },
+    {
+      "author": "karansag",
+      "author_name": "Karan Sagar",
+      "authored_at": "2026-12-03T14:55:09Z",
+      "committed_at": "2026-12-03T14:55:09Z",
+      "message": "[docs] Ask PR bodies to separate prior and post-PR behavior (#12541)\n\nThe PR writing guide previously asked for a few plain paragraphs that\nlead with\nthe change, and deslop sessions enforced it. Some bodies named the\nfix but not the problem. PR 12027, for example, opened with the new FP32\nlog-normalizer and only later said it stops batch shape from changing\nTPU log\nprobabilities. Bodies also used the present tense for both `main` and\nthe PR, so\na reader could not tell which sentences described new behavior.\n\nThe guide, PR template, and contributing steps now ask the author to\ndescribe\nconcretely what the PR changed and why that change is necessary, and to\ndistinguish prior from post-PR behavior for an engineer who knows Marin\nbut not\nthis area. Bodies use active voice and state the prior behavior or\nsymptom, and\nhow it was found when known. Headings are optional: `Before` and `After`\nlabels\nmay separate prior and post-PR behavior but are not required. The rules\nagainst\ninventories, Summary/Testing scaffolds, and attribution stay. The\nsimplify-code\nprose pass checks the same points and restores a missing symptom or\nresult from\nthe issue, logs, or diff.\n\nThe guide no longer says to lead with the change. A fix now opens with\nthe\nintended behavior, then the symptom, so a reader can judge both the bug\nand the\nfix. Other PRs may open with either the change or its motivation.\n\"Previously\"\nmarks only behavior the PR changes; a rule the PR leaves in place stays\nin the\npresent tense.\n\nAn earlier revision of this PR required exactly three headings (Context,\nBefore,\nAfter). Review found that this added weight to small PRs and often\nburied the\nchange, so this revision drops the fixed template. The PR template keeps\nthe\nDAPO example, rewritten to open with the intended behavior.\n\n---------\n\nCo-authored-by: loom <claude-max-1@openathena.ai>",
+      "sha": "14836af7a52c3dd8ed96215b5c123bb09cf918ad",
+      "url": "https://github.com/marin-community/marin/commit/14836af7a52c3dd8ed96215b5c123bb09cf918ad",
+      "verification_reason": "valid",
+      "verified": true
+    },
+    {
+      "author": "loom-oa-dev[bot]",
+      "author_name": "loom-oa-dev[bot]",
+      "authored_at": "2026-12-03T14:47:29Z",
+      "committed_at": "2026-12-03T14:47:29Z",
+      "message": "[review] Add risk ratings to holistic PR comments (#12756)\n\nAdd a colored HIGH, MED, or LOW risk rating and a one-sentence rationale\nnear the top of the existing holistic review comment. Base the rating on\naffected systems, compatibility with current callers and data, blast\nradius, and rollback. Reassess it against the full change on each\nre-review.\n\n---------\n\nCo-authored-by: loom <claude-max-1@openathena.ai>",
+      "sha": "f4e3cc85ec7ee6d1e24643e88873cd5d1d9edeac",
+      "url": "https://github.com/marin-community/marin/commit/f4e3cc85ec7ee6d1e24643e88873cd5d1d9edeac",
+      "verification_reason": "valid",
+      "verified": true
+    },
+    {
+      "author": "asartran",
+      "author_name": "Amy Sartran",
+      "authored_at": "2026-12-03T14:18:13Z",
+      "committed_at": "2026-12-03T14:18:13Z",
+      "message": "[rl] Split the slowest RL tests into their own files (#12310)\n\nMoves the slowest RL tests into their own files, so CI can run them on\ndifferent marin runners and the slowest marin shard of the \"Marin -\nUnit\" check finishes sooner.\n\nCI splits the marin unit tests across six parallel runners (\"shards\") by\ndealing the sorted test files out round-robin.\n`experiments/post_training/rl_tests/test_rl.py` and `test_rl_gate.py`\neach held several slow tests, so each file put roughly 90-110 s of slow\ntests on a single shard. Since `test_rl.py` was added on Nov 20, the\nshard holding it has been the slowest marin shard in most sampled full\nruns.\n\n| Test | Before | After |\n|---|---|---|\n| `test_submission_exit_codes_and_publication_retries` | `test_rl.py` |\nnew `test_rl_submission.py` |\n|\n`test_train_long_reenters_the_model_module_and_reports_checkpoint_evaluations`\n| `test_rl.py` | new `test_rl_train_long.py` |\n| `test_gate_compares_recorded_configuration_and_defaults` and\n`test_python_run_saves_typed_inputs_for_comparison` | `test_rl_gate.py`\n| new `test_rl_gate_configuration.py` |\n|\n`test_compare_writes_the_report_for_the_five_newest_base_version_controls`\n| `test_rl_gate.py` | new `test_rl_gate_report.py` |\n\nThe seven `rl_tests/test_rl*.py` files sort next to each other, so six\nof them land on separate shards and the seventh wraps around to share a\nshard with the first. In a serial local run at this head, `test_rl.py`\nand `test_rl_train_long.py` share a shard and together take about as\nlong as `test_rl_submission.py` alone.\n\n| File | All cases, local serial (s) | Marin shard |\n|---|---|---|\n| `test_rl.py` | 113 | shared with `test_rl_train_long.py` |\n| `test_rl_gate.py` | 62 | own |\n| `test_rl_gate_configuration.py` | 230 | own |\n| `test_rl_gate_report.py` | 7 | own |\n| `test_rl_publication.py` | 24 | own |\n| `test_rl_submission.py` | 127 | own |\n| `test_rl_train_long.py` | 20 | shared with `test_rl.py` |\n\nThe Snowball composition test stays in `test_rl.py`: since #12454 it\nplans three presets and runs in a few seconds.\n\npytest collects the same tests as before the move. The test bodies are\nunchanged except for Loom's automatic Deslop cleanup, which removes\nassertions that pinned diagnostic wording after an exit-code check and\nan unused role filter in `comparisons`. The split files share their\nmodule marks (the `source_provenance` fixture and the 180 s timeout)\nthrough `RL_TEST_MARKS` in `fixtures.py`. The helpers the moved tests\nshare (`compare`, `comparisons`, `edit_metrics` and the `KL` metric\nname) move to `fixtures.py`, which these tests already use.\n\nThe test selector runs `test_rl.py` and `test_rl_gate.py` when SkyRL\nsources or native configuration change, through\n`MARIN_NATIVE_CONFIG_TESTS` in `infra/ci/select_tests.py`. Each new file\ngets the same triggers as the file it came from, so a SkyRL change still\nruns every moved test; the shared `(\"vendor/skyrl/\",\n\"lib/skyrlrecipe/\")` pair is now one constant.\n`docs/recipes/rl-experiments.md` names the composition test by its\ncurrent name.\n\nThis PR changes the selector, so its CI runs every unit suite, which\nalso shows where the new files land across the marin shards.\n\n---------\n\nCo-authored-by: Amy Sartran <users.noreply.github.com>\nCo-authored-by: loom <claude-max-1@openathena.ai>",
+      "sha": "71498fd8d94d6fa0053160408645a049f920ed18",
+      "url": "https://github.com/marin-community/marin/commit/71498fd8d94d6fa0053160408645a049f920ed18",
+      "verification_reason": "valid",
+      "verified": true
+    },
+    {
+      "author": "penfever",
+      "author_name": "Ben Feuer",
+      "authored_at": "2026-12-03T13:46:26Z",
+      "committed_at": "2026-12-03T13:46:26Z",
+      "message": "[evaldash] Show an answer or a grading note instead of an empty Why comparison (#12315)\n\nWhen a generation sample has no recorded reference, the Samples Why\ncolumn shows the answer without an empty comparison. With neither an\nanswer nor a reference, the hint uses the verifier's reason or its\nstatus and score from `grading.detail`. A failed row can read `no\nextracted answer (verified, score 0)`. A passed row can read `✓\n(verified, score 1)`. Ungraded rows with no answer show `ungraded` and\nthe same note.\n\nMicro210 archives carry no reference answers. Some rows also lack\nextracted answers and previously displayed `“” vs “”`. The paired\narchive-side fix on the long-loop branch fills these fields when the\ntrajectory has them.\n\nAll 12 EvalDash web tests passed on the reviewed revision.\n\n---------\n\nCo-authored-by: penfeuer <penfeuer@users.noreply.github.com>\nCo-authored-by: loom <claude-max-1@openathena.ai>",
+      "sha": "1dabf88b0624906539bc38b3ed35ca31993d8cb8",
+      "url": "https://github.com/marin-community/marin/commit/1dabf88b0624906539bc38b3ed35ca31993d8cb8",
+      "verification_reason": "valid",
+      "verified": true
+    },
+    {
+      "author": "penfever",
+      "author_name": "Ben Feuer",
+      "authored_at": "2026-12-03T07:00:59Z",
+      "committed_at": "2026-12-03T07:00:59Z",
+      "message": "[skyrl] Archive rollout conversations and grader outputs in FineStore (#12705)\n\nStore each native SkyRL training or evaluation conversation as a\nFineStore row. Readers can open one transcript or reconstruct a rollout\nor group from one snapshot.\n\n```mermaid\nflowchart LR\n    E[\"Evaluation answer\"] -->|rollout ID| A[\"Rollout attempt\"]\n    G[\"Group reader\"] -->|group ID| A\n    A -->|attempt and rollout IDs| C[\"Conversation rows\"]\n    A -->|run attempt ID| M[\"Run-attempt metadata\"]\n    A -->|file URIs| B[\"FineStore blobs\"]\n    A -->|source URI and row index| D[\"Task input\"]\n```\n\n- `rollout_conversations` holds ordered chat with plain-text content,\nstructured tool calls and results, and model generations with exact\nprompt and response token IDs, available logprobs, and per-token policy\nsteps. Grades for a specific response sit on that response.\n- `rollout_attempts` holds input provenance, retry and group identity,\nthe leased policy step for training or the checkpoint step for\nevaluation, the outcome, and attempt-level grades with nullable scores,\nscore bounds, and stdout and stderr as captured by the grader. It also\nrecords failures that happen before a conversation starts, including\ncaptured setup output and failure diagnostics.\n- The FineStore run-attempt record holds the tokenizer source, revision,\nvocabulary fingerprint, and inference backend. Readers use the same\nattempt ID to look up how the tokens were produced.\n- FineStore's blob tables hold captured task files. The attempt records\ntheir paths and blob URIs.\n\nThe worker commits the attempt, its conversations, and its files\ntogether after grading and before buffer admission. Retries have their\nown rollout IDs. Evaluation answers use the same IDs to link back to the\narchive.\n\nPart of #12518.\n\n---------\n\nCo-authored-by: penfeuer <penfeuer@users.noreply.github.com>\nCo-authored-by: loom <claude-max-1@openathena.ai>\nCo-authored-by: rjpower <rjpower@users.noreply.github.com>",
+      "sha": "f2539cb1c66d5b98e2aa68a71e8b614c917f2ebb",
+      "url": "https://github.com/marin-community/marin/commit/f2539cb1c66d5b98e2aa68a71e8b614c917f2ebb",
+      "verification_reason": "valid",
+      "verified": true
+    },
+    {
+      "author": "dlwh",
+      "author_name": "David Hall",
+      "authored_at": "2026-12-03T05:31:36Z",
+      "committed_at": "2026-12-03T05:31:36Z",
+      "message": "[levanter] Honor max_completion_tokens in chat (#12799)\n\nAccept max_completion_tokens on the chat completions endpoint. When both\nbudget fields are supplied, max_completion_tokens takes precedence.\nRequests that send only max_tokens continue to use that value.\n\nAgentX sends its per-turn budget as max_completion_tokens. Levanter\npreviously used its 1,024-token default for those requests.\n\nPromoted from #12101.",
+      "sha": "da286aa28f8d4ca35721052619bfa59f35b0425c",
+      "url": "https://github.com/marin-community/marin/commit/da286aa28f8d4ca35721052619bfa59f35b0425c",
+      "verification_reason": "valid",
+      "verified": true
+    },
+    {
+      "author": "dlwh",
+      "author_name": "David Hall",
+      "authored_at": "2026-12-03T03:28:38Z",
+      "committed_at": "2026-12-03T03:28:38Z",
+      "message": "[levanter] Preserve decode key sharding across cache resets (#12688)\n\nKeep decode sampling keys replicated with the same partition spec at\ninitialization and in a jitted cache reset. Treat the padding token as\nstatic decode configuration to stabilize the JIT input signature.\n\nIn the [P40 H100 learner\nrun](https://iris.oa.dev/#/job/%2Fdlwh%2Fusers-dlwh-checkpoints-snowball-rl-p40-one-update-levanter-ep8-c847d0b6c2-in-8037ac9b-2026.12.02.1-coordinator-e097e98c),\nthe first 512-token prefill after warmup spent 14.83 seconds compiling\nafter cache reset. The two-device CPU regression checks that one\ncompiled executable serves both sides of a reset and verifies the seeded\nsampling key. The [eight-H100\nreplay](https://iris.oa.dev/#/job/%2Fdlwh%2Fsnowball-p40-ep8-stable-prefill-sharding-20261202-batch)\nchecks the first live bursts before and after publication.",
+      "sha": "fab44cf8745d140709bd71bf562826975816da45",
+      "url": "https://github.com/marin-community/marin/commit/fab44cf8745d140709bd71bf562826975816da45",
+      "verification_reason": "valid",
+      "verified": true
+    },
+    {
+      "author": "yonromai",
+      "author_name": "Romain Yon",
+      "authored_at": "2026-12-03T00:43:38Z",
+      "committed_at": "2026-12-03T00:43:38Z",
+      "message": "[marina] Open older Hublot runs by execution ID (#12671)\n\nOpen older Hublot runs from an Iris execution ID. Use the Iris attempt\narchive to locate SkyRL records and take the start and end from the\nrecorded\nlifecycle. Leave time to read recent activity if the archive lookup\nfails.\nOlder runs outside archive coverage can still use a UTC start date.\n\nIn local Marina, ID-only lookups took 5.7 s on Mochi `.715` and 8.7 s on\n`.123`. Both opened at their recorded ranges and kept the same URL on\nzoom.\n\nFixes #12668\n\n---------\n\nCo-authored-by: Romain Yon <1596570+yonromai@users.noreply.github.com>",
+      "sha": "2969831faeef65a1f2eedb3c298c44236eabbe4e",
+      "url": "https://github.com/marin-community/marin/commit/2969831faeef65a1f2eedb3c298c44236eabbe4e",
+      "verification_reason": "valid",
+      "verified": true
+    }
+  ],
+  "source": "marin-community/marin",
+  "window": {
+    "end": "2026-12-04T00:00:00Z",
+    "start": "2026-12-03T00:00:00Z"
+  }
+}

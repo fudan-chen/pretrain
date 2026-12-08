@@ -39,7 +39,7 @@
       "evidence": [
         {
           "artifact": "data/hero/hero-12d8b6f0-dee637/meta.json",
-          "sha256": "3f2caf0a8cd0f74d7575c31fae1064a6b5f1179359cb4ed85f96d207d1000f33"
+          "sha256": "a4b95a813787c8417770bbbea555551426508df58bf6a05580924a16644737a8"
         }
       ],
       "facts": {
@@ -63,7 +63,7 @@
       "evidence": [
         {
           "artifact": "data/hero/hero-12d8b6f0-dee637/meta.json",
-          "sha256": "3f2caf0a8cd0f74d7575c31fae1064a6b5f1179359cb4ed85f96d207d1000f33"
+          "sha256": "a4b95a813787c8417770bbbea555551426508df58bf6a05580924a16644737a8"
         }
       ],
       "derivation": {
@@ -89,7 +89,7 @@
       "evidence": [
         {
           "artifact": "data/hero/hero-12d8b6f0-dee637/meta.json",
-          "sha256": "3f2caf0a8cd0f74d7575c31fae1064a6b5f1179359cb4ed85f96d207d1000f33"
+          "sha256": "a4b95a813787c8417770bbbea555551426508df58bf6a05580924a16644737a8"
         },
         {
           "artifact": "data/baselines/matched_progress_v1.json",

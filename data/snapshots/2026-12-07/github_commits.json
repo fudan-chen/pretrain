@@ -1,0 +1,87 @@
+{
+  "commit_count": 7,
+  "commits": [
+    {
+      "author": "rjpower",
+      "author_name": "Russell Power",
+      "authored_at": "2026-12-07T21:50:32Z",
+      "committed_at": "2026-12-07T21:50:32Z",
+      "message": "[ops] Stop iac-preview dispatch from running PR code with main's GCP identity (#13021)\n\n`workflow_dispatch` with `pr_number` checked out `refs/pull/N/head`\nwhile the job itself ran on `main`. The OIDC subject was therefore\n`repo:marin-community/marin:ref:refs/heads/main`, and the PR's copy of\n`./.github/actions/pulumi-preview` ran with every service account that\ntrusts `main` (`marin-cd-cloud-run-deploy`, `iris-ci-smoke`,\n`pulumi-ci`). PR #12946 used this on Dec 5 to create Cloud Run services\nin `hai-gcp-models`.\n\nDispatch now previews only the dispatched ref and never comments. The\ncomment job runs only for same-repo `pull_request` events, which carry\nthe `pull_request` OIDC subject rather than `main`'s.\n\n`infra/pulumi/README.md` still describes the `pr_number` input under \"CI\npreview\" and needs a matching one-line update.\n\n🤖 Generated with [Claude Code](https://claude.com/claude-code)\n\nhttps://claude.ai/code/session_01ALbuzs6gxHbJ3sdZo7T8eE",
+      "sha": "555f3f95100bb2dbefec253b28ee511ac61a3ecf",
+      "url": "https://github.com/marin-community/marin/commit/555f3f95100bb2dbefec253b28ee511ac61a3ecf",
+      "verification_reason": "valid",
+      "verified": true
+    },
+    {
+      "author": "forklady42",
+      "author_name": "Betsy Cannon",
+      "authored_at": "2026-12-07T16:17:38Z",
+      "committed_at": "2026-12-07T16:17:38Z",
+      "message": "[shellbox] Allow subsequent commands after an Iris command timeout (#12595)\n\nTimed Iris commands should stop at their deadline and allow subsequent\ncommands on the same sandbox. Previously, the native timeout path could\nclose the sandbox, while `timeout_in_guest` used GNU `timeout` and\ninferred SIGKILL timeouts from exit code 137 and elapsed time.\n\nIris now supervises timed commands in the foreground in a new session,\nusing `setsid` that preserves the child's exit status or `python3` when\nneeded. At the command deadline, the supervisor sends SIGTERM to the\nprocess group, escalates to SIGKILL after five seconds, and confirms\nthat no live members remain before returning TIMED_OUT with bounded\npartial output. Supervisor helpers use the image environment; caller\nenvironment overrides apply inside the command session.\n\nPer-run stdout markers carry the normal exit status or confirm timeout\nteardown. A complete marker preserves the outcome even if the controller\nsubstitutes its own timeout exit code afterward. Missing or incomplete\nmarkers and upstream RPC deadlines produce an unknown outcome: Iris\nchecks task status for a termination or OOM cause, closes the sandbox,\nand raises MachineTerminated, MachineResourceExhausted, or\nCommandOutcomeUnknown. Local client deadlines and structured worker\nexecution timeouts return TIMED_OUT and close the sandbox. Failed\ncleanup preserves the classified outcome and logs the cleanup error or\nattaches it as an exception note.\n\nEach supervised attempt gets a controller backstop of ceil(timeout +\n30s) and a client deadline 60s later. Admission refusals and backoff do\nnot consume the command budget. Without a session launcher, Iris\nconfirms that no command started, then dispatches the direct command\nwith a client deadline equal to the command timeout and a padded\ncontroller deadline. The supervisor replaces Iris's GNU timeout wrapper\nfrom #12755 and removes the now-unused `Command.timeout_in_guest` field\nand Taskforge argument.\n\nReset runs directly with controller and RPC deadlines, so its process\ncleanup cannot kill its own supervisor timer. It preserves error\nclassification, returns true on success for machine reuse, and uses the\nimage environment like other guest helpers.\n\nThe supervisor was verified live on cw-rno2a with an Ubuntu SWE-rebench\nimage and bash:5.2-alpine3.20, including foreground SIGINT handling,\nTERM-ignoring grandchild teardown, and multi-turn ShellHarness recovery.\nThose runs predate the admission-budget, classification, environment,\nfallback, launcher, reset, and allocation-API follow-ups; the follow-ups\nare covered by local regressions and subprocess probes.\n\n---------\n\nCo-authored-by: loom <claude-max-1@openathena.ai>",
+      "sha": "df3b1279d57afb4687f2aa3458c78f4db317b9da",
+      "url": "https://github.com/marin-community/marin/commit/df3b1279d57afb4687f2aa3458c78f4db317b9da",
+      "verification_reason": "valid",
+      "verified": true
+    },
+    {
+      "author": "loom-oa-dev[bot]",
+      "author_name": "loom-oa-dev[bot]",
+      "authored_at": "2026-12-07T15:15:52Z",
+      "committed_at": "2026-12-07T15:15:52Z",
+      "message": "[levanter] Load declared generic tokenizers before model configs (#12224)\n\nLoad tokenizers directly when tokenizer_config.json declares\nTokenizersBackend without an auto_map. Beam 1.0 uses an unregistered\nmodel type and a null full_attention RoPE entry; Transformers 5.12.1\nfails config validation before AutoTokenizer reaches the tokenizer\ndeclaration. Marin's serving chat-template probe and evaluation worker\nboth use the shared loader.\n\nConfigurations with auto_map stay on AutoTokenizer so custom tokenizer\ncode keeps class resolution. An offline Beam-shaped reproduction fails\nbefore this change and loads afterward.\n\nFixes #12219\n\n---------\n\nCo-authored-by: loom <claude-max-1@openathena.ai>\nCo-authored-by: chris <chrismc91@users.noreply.github.com>",
+      "sha": "2ad64ffd92dfcca5783ada003dadf3b34fa72ec2",
+      "url": "https://github.com/marin-community/marin/commit/2ad64ffd92dfcca5783ada003dadf3b34fa72ec2",
+      "verification_reason": "valid",
+      "verified": true
+    },
+    {
+      "author": "penfever",
+      "author_name": "Ben Feuer",
+      "authored_at": "2026-12-07T14:03:31Z",
+      "committed_at": "2026-12-07T14:03:31Z",
+      "message": "[task_curation] Point 4 canonical #105 mix-v2 sources to Dec 4 releases (#12966)\n\nThe four Dec 4 `#105` mix-v2 repaired prebuilt releases are wired under\ntheir stable canonical `source_id`s so Atlas v2 runs them as `atlas\nimprove` passes rather than minting new versioned IDs.\n\nThe canonical-`TaskSpec` importer landed with #12955, so this change\nonly repoints the existing declarations in place:\n\n- `POLARIS-Project:Polaris-Dataset-53K` ->\n`open-athena/polaris-project-polaris-dataset-53k-contracts-v7-20261204-v1@50a68c9be84f3c208ce9000d4ac7fda99eeb60fc`\n(`51,767` rows, canonical)\n- `Nemotron:nemotron_ultra_rlvr1/ultra_sft_step3200_reasoning_gym` ->\n`open-athena/nemotron-ultra-rlvr1-reasoning-gym-grader-v11-20261204-v1@6642249ad2ed0a92cb9c328ee9091361624148d7`\n(`2,064` rows, canonical)\n- `TaskTrove:DCAgent__exp_rpt_curriculum-easy` ->\n`open-athena/task-trove-dcagent-exp-rpt-curriculum-4940c584-retained-1614816729be6ecc3dc49e6e269d875ebbd5f628@e8ca80f279b277e089a66ff274e2b927b8852bb8`\n(`457` rows, canonical)\n- `TaskTrove:smartie-calibforge-rebuilt-v1` ->\n`open-athena/calibforge-v3-rebuilt-taskcompendium-20261204@41eb4e300b959ab388d6788619dcb896aa6dd79d`\n(`1,347` rows, lowered)\n\nThe CalibForge entry keeps its `source_id` and drops its exclusion tag.\nIts V1 evidence is replaced by the V3 release README's measurements:\nseven snapshot identities with zero build failures, and the no-op\nverifier control (48 of 50 stratified untouched workspaces graded 0 with\n491 executed tests recorded through the artifact path). The ten V3\ndefect tasks are excluded. `math_tir` stays out of the mix.\n\nEach canonical note names the full producer path at its pinned commit.\nThe added POLARIS declaration owns the\n`POLARIS-Project:Polaris-Dataset-53K` source id; the unmerged\n`atlas-env-audit` converter still declares its own `polaris-53k` source\nand must drop it before landing.\n\nSource declaration, identity, prebuilt-import, and environment tests\npass.\n\n---------\n\nCo-authored-by: penfeuer <penfeuer@users.noreply.github.com>\nCo-authored-by: loom <claude-max-1@openathena.ai>",
+      "sha": "4a6a32dbd02ab32b486853ba622291ce1174fcd0",
+      "url": "https://github.com/marin-community/marin/commit/4a6a32dbd02ab32b486853ba622291ce1174fcd0",
+      "verification_reason": "valid",
+      "verified": true
+    },
+    {
+      "author": "penfever",
+      "author_name": "Ben Feuer",
+      "authored_at": "2026-12-07T12:02:46Z",
+      "committed_at": "2026-12-07T12:02:46Z",
+      "message": "[eval] Drop unused network egress from judged script graders (#12977)\n\nScript graders with a judge run in fresh verifier machines on the\ncurated evaluation deployment, whose only backend is the local backend.\nThe local backend provides an isolated loopback only when network is\ndenied. Previously, the FACTS Grounding, FrontierScience research, and\njudged OlympiadBench converters declared a stale `network` capability on\ntheir grader environments, so the verifier request required network\negress and matched no backend. Every attempt failed with\n`UnsupportedMachineSpec: No Shellbox backend matches ... network=allow`.\n\nThe judge relay serves the judge over the machine's own loopback. The\nguest listener binds 127.0.0.1 and the worker forwards only the chat\ncompletions and responses routes with host-held credentials, so the\ngraders need no egress. Drop the capability and bump the three corpus\nversions so published corpora rebuild without it.\n\nFixes #12976\n\n---------\n\nCo-authored-by: penfeuer <penfeuer@users.noreply.github.com>",
+      "sha": "299995732d4eea61f2949ff6cc6fadba826aabd5",
+      "url": "https://github.com/marin-community/marin/commit/299995732d4eea61f2949ff6cc6fadba826aabd5",
+      "verification_reason": "valid",
+      "verified": true
+    },
+    {
+      "author": "penfever",
+      "author_name": "Ben Feuer",
+      "authored_at": "2026-12-07T11:21:04Z",
+      "committed_at": "2026-12-07T11:21:04Z",
+      "message": "[shellbox] Report a failed LOCAL keeper's own error when its child exits (#12732)\n\nThe LOCAL startup probe reads `/proc/<pid>/root` of bwrap's child. When\nthat child had already exited, the probe raised FileNotFoundError from\nthe read and hid the keeper's stderr, so a failed sandbox start reported\nthe probe's error instead of bwrap's own failure.\n\nTreat a vanished child like a pending one: the loop's next check sees\nthe\nkeeper's exit and reports its stderr.\n\n---------\n\nCo-authored-by: penfeuer <penfeuer@users.noreply.github.com>",
+      "sha": "77144baab662cfb6255e14190d66896b6affe68e",
+      "url": "https://github.com/marin-community/marin/commit/77144baab662cfb6255e14190d66896b6affe68e",
+      "verification_reason": "valid",
+      "verified": true
+    },
+    {
+      "author": "penfever",
+      "author_name": "Ben Feuer",
+      "authored_at": "2026-12-07T10:57:58Z",
+      "committed_at": "2026-12-07T10:57:58Z",
+      "message": "[rigging] Verify promoted objects by content when the ETag changes (#12376)\n\nverified-copy promotes staged objects to their final prefix and then matches\nthe promoted object against the staging resume marker by storage identity. A\nstore-side copy such as a GCS rewrite lands the object in a new generation, so\nits ETag differs from the staged object's and promotion raised\nVerifiedCopyError after every byte had already been transferred.\n\nDestination identities now prefer the content-derived md5Hash and crc32c that\nGCS rewrites preserve across the generation change, so staged and promoted\nobjects match without re-reading anything. S3 listings carry neither digest\nand keep their ETag behavior. Composite GCS objects match on crc32c. The\nsha256 fallback is used only when S3 UploadPartCopy changes a multipart ETag.\n\nFound while archiving 1.35 TB of private open-athena Hugging Face repos to\ngs://marin-us-central2: every verified-copy to a GCS destination failed at\npromotion after the full transfer. The regression test simulates a GCS rewrite\n(cp_file assigns a fresh ETag, md5Hash preserved) and fails on the old code\nwith \"promoted object does not match verified staging object\"; it also asserts\npromotion downloads nothing, holding only the single copy-time read-back.",
+      "sha": "33efeb66a0add2d91f87909eee2f07723e7006b0",
+      "url": "https://github.com/marin-community/marin/commit/33efeb66a0add2d91f87909eee2f07723e7006b0",
+      "verification_reason": "valid",
+      "verified": true
+    }
+  ],
+  "source": "marin-community/marin",
+  "window": {
+    "end": "2026-12-08T00:00:00Z",
+    "start": "2026-12-07T00:00:00Z"
+  }
+}

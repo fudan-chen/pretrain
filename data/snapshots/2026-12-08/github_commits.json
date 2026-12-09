@@ -1,0 +1,263 @@
+{
+  "commit_count": 23,
+  "commits": [
+    {
+      "author": "HRL9000",
+      "author_name": "HRL9000",
+      "authored_at": "2026-12-08T23:54:02Z",
+      "committed_at": "2026-12-08T23:54:02Z",
+      "message": "[finelog] Authenticate marin-cw CLI queries through Cloudflare Access (#13052)\n\nFinelog CLI commands targeting `marin-cw` should authenticate through\nCloudflare Access when connecting to\n`https://iris.oa.dev/proxy/system.log-server`. Previously,\n`marin-cw.yaml` configured a plain `https://` `client_url`, and\n`finelog.deploy.connect.open_client` attached Google IAP\n`Proxy-Authorization` credentials to every `client_url`. As a result,\n`finelog query marin-cw`, `namespaces` and `schema` failed after the\nCoreWeave control-plane cutover (#13022).\n\nRigging's `parse_transport` now accepts a `cf-access+https` scheme. When\n`CF_ACCESS_CLIENT_ID` and `CF_ACCESS_CLIENT_SECRET` are set, it attaches\nCloudflare Access service-token headers. Otherwise it gets a user token\nfrom `cloudflared access token` for the URL's own origin. `open_client`\nnow attaches the deployment's IAP token only for `iap+https` URLs.\n`marin-cw.yaml` now uses\n`cf-access+https://iris.oa.dev/proxy/system.log-server`, and the\n`finelog` CLI reports `CfAccessLoginRequired` as an error message\ninstead of a traceback.\n\nThe Iris native proxy now removes `cf-access-token`,\n`cf-access-client-id` and `cf-access-client-secret` before forwarding a\nrequest to an endpoint, just as it already removes `Authorization`,\ncookies and edge assertions. Each of these headers is a bearer\ncredential for the whole Access application, and without this change a\n`cf-access+https` URL aimed at a task endpoint would hand that\ncredential to task code.\n\n---------\n\nCo-authored-by: Louisa <54686345+hrl20@users.noreply.github.com>\nCo-authored-by: Russell Power <russell.power@gmail.com>",
+      "sha": "f642baff590eb9b089134721f640f31f9811cf07",
+      "url": "https://github.com/marin-community/marin/commit/f642baff590eb9b089134721f640f31f9811cf07",
+      "verification_reason": "valid",
+      "verified": true
+    },
+    {
+      "author": "ravwojdyla",
+      "author_name": "Rafal Wojdyla",
+      "authored_at": "2026-12-08T23:27:36Z",
+      "committed_at": "2026-12-08T23:27:36Z",
+      "message": "[finelog] Point the marin-cw hub at the v2 root (#13044)\n\nThe `marin-cw` Finelog hub should serve log history from both before and\nafter the GCP to CoreWeave cutover. Previously its config pointed at\n`s3://marin-us-east-02a/finelog/marin-hub`, which the cutover hub\nstarted empty on 2026-12-07; the history of the GCS hub\n(`gs://marin-us-central2/finelog/marin`) stayed on GCS.\n\nThe config now points at `s3://marin-us-east-02a/finelog/marin-hub-v2`.\nThat root holds the GCS hub's object-native tables (copied and checked\nobject by object), the tables that existed only in the legacy flat\nlayout (loaded from the archive copy and compared row by row), and every\nrow the cutover hub accepted (replayed and compared row by row). Rows\nwritten between the GCS hub's last write and the cutover hub's first\nwrite on 2026-12-07, about 3h52m, are in neither root.\n\nThe live deployment moved to this root on 2026-12-08 at 16:43 UTC with\n`kubectl`. This change makes the repo config match, so a redeploy from\n`main` keeps the hub on the v2 root. The old root stays in place for\nrollback until 2026-12-22.",
+      "sha": "f7ec5eeebb569e16b1e5773d06c33358c0e3b842",
+      "url": "https://github.com/marin-community/marin/commit/f7ec5eeebb569e16b1e5773d06c33358c0e3b842",
+      "verification_reason": "valid",
+      "verified": true
+    },
+    {
+      "author": "rjpower",
+      "author_name": "Russell Power",
+      "authored_at": "2026-12-08T23:24:05Z",
+      "committed_at": "2026-12-08T23:24:05Z",
+      "message": "[infra] Manage declarative OpenBao configuration with pulumi-vault (#13074)\n\nPreviously, all OpenBao ACL policies, Kubernetes/JWT/GitHub/OIDC auth\nroles, CoreWeave WIF Identity OIDC roles, and PKI signing roles were\napplied imperatively by bootstrap.sh, which gave no preview diffs and\ncould not prune deleted policies or roles.\n\nAdd the marin-openbao-config Pulumi project under infra/openbao-config\nusing pulumi-vault (gated in marin-iac's deploy extra) with CoreWeave S3\nstate and passphrase encryption. Move active policies/*.hcl into\ninfra/openbao-config/policies/, grant identity/* in operator-admin.hcl\nso OIDC operators can run updates without a root token, and slim\ninfra/control-plane/openbao/bootstrap.sh down to one-time Day-0\nimmutable foundation state (base secret mounts, Root and Intermediate CA\ngeneration, secret/shared/internal-ca, and auth/kubernetes + auth/oidc\nbase config so oidc_client_secret never enters Pulumi state).\n\nPrune OpenBao policies and roles for workloads not yet running on\nCoreWeave (the five Loom policies and K8s roles, the cw-task-belay OIDC\nrole and its iris policy grants, and finelog-spoke-cw-us-west-04a) so\nfuture rollout PRs visibly declare the exact access they enable. The\nOpenBao operator email list matches live auth/oidc/role/operator and is\nintentionally separate from Cloudflare Access's ops service alias.\nImported live OpenBao resources into cw-us-east-02a, pruned the 12\nunused resources live via pulumi up, and verified a clean zero-diff\npulumi preview (50 unchanged).\n\n```mermaid\nflowchart LR\n  subgraph Day0[\"Day-0 Out-of-Band (Never in Pulumi)\"]\n    Shamir[\"Manual: bao operator init / unseal (3-of-5 Shamir)\"]\n    Boot[\"bootstrap.sh: mounts (secret/, pki/, pki_int/, pki_pg_client/), Root+Int CAs, auth/oidc/config (client_secret)\"]\n    Shamir --> Boot\n  end\n\n  subgraph Pulumi[\"infra/openbao-config (pulumi-vault, operator OIDC token)\"]\n    Policies[\"Active ACL Policies (policies/*.hcl + per-cluster spoke templates)\"]\n    K8sRoles[\"Primary K8s Auth Roles (iris, finelog, grafana, cert-manager, snapshot-backup)\"]\n    SpokeJWT[\"Spoke CKS JWT Backends + Roles (auth/k8s-<cluster>/*)\"]\n    GHRoles[\"GitHub Actions JWT Roles (ci-main, ci-production)\"]\n    OIDCRoles[\"Human OIDC Roles (operator, human-s3)\"]\n    CWWIF[\"Identity OIDC Provider, coreweave Key, active cw-* WIF Roles\"]\n    PKIRoles[\"Short-Lived PKI Signing Roles (pki_pg_client/roles/grafana)\"]\n  end\n\n  Boot -->|\"immutable CAs + base mounts\"| OpenBao[\"OpenBao HA (https://openbao.oa.dev)\"]\n  Policies --> OpenBao\n  K8sRoles --> OpenBao\n  SpokeJWT --> OpenBao\n  GHRoles --> OpenBao\n  OIDCRoles --> OpenBao\n  CWWIF --> OpenBao\n  PKIRoles --> OpenBao\n```",
+      "sha": "57404b89cb87ae9bc943048f86778359bc6ddcf0",
+      "url": "https://github.com/marin-community/marin/commit/57404b89cb87ae9bc943048f86778359bc6ddcf0",
+      "verification_reason": "valid",
+      "verified": true
+    },
+    {
+      "author": "penfever",
+      "author_name": "Ben Feuer",
+      "authored_at": "2026-12-08T23:01:28Z",
+      "committed_at": "2026-12-08T23:01:28Z",
+      "message": "Read lowered releases through the panel reader (#12814)\n\nA released source can publish the lowered envelope form (one task per\n[path, lowered_task_spec] row): PanelFormat.LOWERED reads the TaskSpec\nfrom the envelope's task document, following the validation_task\nprecedent for the calibforge release (#105). The release families map\ninto AAII categories. Admission stays the existing probe-attempts path;\nthe PR now carries only the lowered-release reader.\n\nStacked on #12813. Focused tests: test_selection_reads_lowered_releases\nin task_curation/tests/test_selection.py.\n\nPart of #105.\n\n---------\n\nCo-authored-by: penfeuer <penfeuer@users.noreply.github.com>\nCo-authored-by: loom <claude-max-1@openathena.ai>",
+      "sha": "d7eed13a75a9e707d5e77c6bf006100e5e01e4b8",
+      "url": "https://github.com/marin-community/marin/commit/d7eed13a75a9e707d5e77c6bf006100e5e01e4b8",
+      "verification_reason": "valid",
+      "verified": true
+    },
+    {
+      "author": "penfever",
+      "author_name": "Ben Feuer",
+      "authored_at": "2026-12-08T22:52:15Z",
+      "committed_at": "2026-12-08T22:52:15Z",
+      "message": "[task-curation] Route canonical tasks from their declared backend (#12813)\n\nA TaskSpec can declare `environment_requirements.required_backend` when\nits environments only run on one backend; #105's math_tir release\ndeclares `local` for its image-pinned actor. Shellbox previously chose a\nfactory from `factory_order` by capability and image alone, so a\ncanonical task could load onto a backend its environment cannot run on.\n\nA declaration now pins the machine whose environment makes it:\n`MachineSpec.required_backend` matches only that backend's factory, and\n`matches_execution_requirements` checks it in every backend. SkyRL\nreplaces that machine's default template from `task_machine_by_backend`\n— `task_machine` and `linux_task_resources` for an actor declaration,\n`verifier_machine` and `image_verifier_resources` for a grader's own\n`required_backend`. The `task_session` default carries the LOCAL\ntemplate, and a declared backend with no template is refused at load.\n\nThe integrity-contract and `ExecutionRequirements` TaskSpec schema that\nan earlier revision carried moved to the launch PR that consumes them\n(#12840); this PR is only the routing change.\n\nPart of #105.\n\n---------\n\nCo-authored-by: penfeuer <penfeuer@users.noreply.github.com>\nCo-authored-by: loom <claude-max-1@openathena.ai>",
+      "sha": "fbc56560c71901860181e24d51fa0cd4af33dc87",
+      "url": "https://github.com/marin-community/marin/commit/fbc56560c71901860181e24d51fa0cd4af33dc87",
+      "verification_reason": "valid",
+      "verified": true
+    },
+    {
+      "author": "penfever",
+      "author_name": "Ben Feuer",
+      "authored_at": "2026-12-08T22:51:05Z",
+      "committed_at": "2026-12-08T22:51:05Z",
+      "message": "[inference] Send a Marin User-Agent from OpenAIChatClient (#12987)\n\nOpenAI-compatible chat requests from Marin need a recognizable\nUser-Agent:\nTogether rejects urllib's default `Python-urllib/3.x` agent with HTTP\n403, and\n`OpenAIChatClient` reports every `HTTPError` as\n`ConnectionError(\"Chat request returned HTTP 403\")`, so the rejection\nlooks\nlike a transport failure. Previously the client sent urllib's default\nagent, so\n`assessment.py`, `embedding.py`, and `pipeline.py` failed against\nTogether with\nno hint that the requests had been rejected.\n\nThe same POST to https://api.together.xyz/v1/chat/completions returns\n403 for\nthe default agent and 200 for `marin-openai-chat/1.0`.\n\n`OpenAIChatClient` now sends `User-Agent: marin-openai-chat/1.0` on\nevery\nrequest.\n\n---------\n\nCo-authored-by: penfeuer <penfeuer@users.noreply.github.com>",
+      "sha": "62a30e6fcc34a485cdeb0ca794c5eb4430cf38db",
+      "url": "https://github.com/marin-community/marin/commit/62a30e6fcc34a485cdeb0ca794c5eb4430cf38db",
+      "verification_reason": "valid",
+      "verified": true
+    },
+    {
+      "author": "rjpower",
+      "author_name": "Russell Power",
+      "authored_at": "2026-12-08T22:46:28Z",
+      "committed_at": "2026-12-08T22:46:28Z",
+      "message": "[infra] Add DNS-01 ClusterIssuers and namespace-scoped OpenBao PKI (#13059)\n\nPreviously, cw-us-east-02a only configured HTTP-01 Let's Encrypt\nClusterIssuers and had no internal CA. HTTP-01 renewals require bypass\nrules behind Cloudflare Access and cannot issue wildcard certificates,\nand internal services lacked a PKI for PostgreSQL mTLS and service TLS.\n\nAdd two cluster-wide ACME DNS-01 ClusterIssuers (letsencrypt-dns01-prod\nand letsencrypt-dns01-staging) backed by a VSO-synced Cloudflare DNS-01\nAPI token under secret/cert-manager/cloudflare-dns, plus two\ncryptographically independent OpenBao PKI hierarchies and a\nnamespace-scoped Issuer helper (configured here for the existing grafana\nnamespace). The server CA (pki/ -> pki_int/) is isolated from the\nindependent Postgres client CA (pki_pg_client/, ClientAuth only,\nallow_ip_sans=false, allow_localhost=false, max_ttl=168h) and publishes\nits public root CA PEM to secret/shared/internal-ca for VSO consumers.\nNo cluster-wide OpenBao PKI ClusterIssuer exists; additional namespaces\n(such as postgres and marina in #13025/#13026) register their own\nper-namespace PKI roles and Issuers alongside their workloads.\n\nAll leaf PKI roles use no_store=true and short lifetimes (72h default,\n168h max) with CRL/AIA URLs left unset because OpenBao does not store\nunrevokable short-lived certs and openbao.oa.dev sits behind Cloudflare\nAccess; revocation relies on short lifetimes and CA rotation.\n\nApplied live to cw-us-east-02a and verified\nletsencrypt-dns01-prod/staging (including *.cert-smoke.oa.dev wildcard\nissuance), grafana/openbao-postgres-client issuing CN=grafana\n(ClientAuth only) while rejecting CN=marina, CN=streaming_replica, and\nCN=postgres, and server CA certs failing openssl verify against the\nindependent pki_pg_client CA.\n\n```mermaid\nflowchart LR\n  subgraph OpenBao[\"OpenBao (openbao ns)\"]\n    CFKV[\"secret/cert-manager/cloudflare-dns\"]\n    RootCA[\"pki/ Root CA (EC-384) -> secret/shared/internal-ca\"]\n    SrvCA[\"pki_int/ Server CA (ServerAuth only, max 168h)\"]\n    PgCA[\"pki_pg_client/ Independent Postgres Client CA (ClientAuth only, max 168h)\"]\n    RoleGrafana[\"role: grafana (CN=grafana only)\"]\n    RootCA --> SrvCA\n    PgCA --> RoleGrafana\n  end\n\n  subgraph PublicTLS[\"cert-manager ns (ClusterIssuers)\"]\n    VSO[\"VSO (SA: cert-manager-dns01)\"]\n    LEDNS[\"ClusterIssuer: letsencrypt-dns01-prod / staging\"]\n    CFKV --> VSO --> LEDNS --> LE[\"Let's Encrypt (*.oa.dev DNS-01)\"]\n  end\n\n  subgraph GrafanaNS[\"grafana ns (Namespace-Scoped Issuer)\"]\n    IssGrafana[\"Issuer: openbao-postgres-client (SA: grafana/cert-manager-pg-client)\"]\n  end\n\n  IssGrafana -->|\"TokenRequest + policy: cert-manager-pg-grafana\"| RoleGrafana\n```",
+      "sha": "cb4184091de83fa0e077294cbe6c43d4f430b959",
+      "url": "https://github.com/marin-community/marin/commit/cb4184091de83fa0e077294cbe6c43d4f430b959",
+      "verification_reason": "valid",
+      "verified": true
+    },
+    {
+      "author": "penfever",
+      "author_name": "Ben Feuer",
+      "authored_at": "2026-12-08T22:40:14Z",
+      "committed_at": "2026-12-08T22:40:14Z",
+      "message": "[taskcompendium] Supply task machines for collecting grader controls (#12964)\n\nSeparate-machine graders that declare `GraderMachine.collect` or\n`GraderMachine.artifacts` (such as\n`Nvidia:Nemotron-RL-agent-workplace_assistant`,\n`TaskTrove:DCAgent__swe_rebench_v2_patched_oracle-v2`, and\n`TaskTrove:swesmith-verifier-repaired-v5`) require a live task machine\nso `_grade_staged` can execute collection commands and download\nartifacts before grading. Previously, `grade_empty_in_sandbox` and\n`sandbox_grade` did not accept `task_machine`, and\n`pipeline/controls.py` closed the oracle machine before grading and\nnever booted a clean task machine for empty or static controls, causing\n`_grader_machine_grading` to raise `ValueError(\"Collecting grader inputs\nrequires the task machine\")`.\n\nThread an optional `task_machine` through `grade_empty_in_sandbox` and\n`sandbox_grade`, share `grader_requires_task_machine` between\n`runtime/grading.py` and `pipeline/controls.py`, and update pipeline\ncontrols so that:\n\n- empty and static (`Reply` / `WorkspaceFiles`) controls boot a clean\ntask machine with worker resources and setup (without oracle resources),\nupload any `WorkspaceFiles` onto that machine, and pass it to\n`sandbox_grade` when the grader collects inputs or artifacts;\n- oracle controls keep the oracle task machine alive across\n`sandbox_grade` when the grader collects inputs or artifacts, while\ncontinuing to close it before grading for non-collecting graders;\n- `CONTROLS_REVISION` advances to `22` so cached control trials reflect\nthe new behavior.\n\n---------\n\nCo-authored-by: penfeuer <penfeuer@users.noreply.github.com>\nCo-authored-by: loom <claude-max-1@openathena.ai>",
+      "sha": "7cdf00583b470e7c78780afb2dfd290deb4644da",
+      "url": "https://github.com/marin-community/marin/commit/7cdf00583b470e7c78780afb2dfd290deb4644da",
+      "verification_reason": "valid",
+      "verified": true
+    },
+    {
+      "author": "rjpower",
+      "author_name": "Russell Power",
+      "authored_at": "2026-12-08T22:30:41Z",
+      "committed_at": "2026-12-08T22:30:41Z",
+      "message": "Add Docker Image scan to our Iris push (#13063)\n\nAdd image scanning to Iris push.",
+      "sha": "c0ed7e3351c56f1419fb566f7f1a948ba1e6cd39",
+      "url": "https://github.com/marin-community/marin/commit/c0ed7e3351c56f1419fb566f7f1a948ba1e6cd39",
+      "verification_reason": "valid",
+      "verified": true
+    },
+    {
+      "author": "davidlundgren",
+      "author_name": "David Lundgren",
+      "authored_at": "2026-12-08T22:27:04Z",
+      "committed_at": "2026-12-08T22:27:04Z",
+      "message": "[iris] Restore admin for openathena.ai logins on the marin hub (#13060)\n\nPeople on the marin hub can't submit production jobs or curated evals\nsince the cutover, because nobody has admin.\n\nAdmitted openathena.ai logins should act as admins on the marin hub, as\nthey did under IAP (`unprovisioned_role: admin`), with the two\ncollaborator principals pinned to `user`. The control-plane cutover\n(#13022) set `cf_access.domain_role: user` and dropped\n`auth.user_roles`. Since then every login is a `user`. Production\npriority needs `manage_budgets`, and the privileged container profile\nthat every curated evaluation coordinator requests needs\n`set_container_profile`, and both are admin-only. Launches fail with\n`PERMISSION_DENIED: manage_budgets not allowed for role user` or\n`set_container_profile not allowed for role user`.\n\nSet `domain_role: admin` and restore the two `user_roles` entries.\nExplicit `user_roles` take precedence over the domain role, so the\ncollaborators stay `user`. Admins also choose their own job owner again,\nso jobs return to short owner IDs that match the `user_budgets` tiers\n#13056 restored. That covers the second cause in #13056's description.\n\nThe `principal:` references resolve against the hub's principal\ndirectory at startup, as the ones in the Collaborator Scavenger tier\nalready do.",
+      "sha": "9f9bba6cbdca8578c4b8caf376fcde177bbdb774",
+      "url": "https://github.com/marin-community/marin/commit/9f9bba6cbdca8578c4b8caf376fcde177bbdb774",
+      "verification_reason": "valid",
+      "verified": true
+    },
+    {
+      "author": "penfever",
+      "author_name": "Ben Feuer",
+      "authored_at": "2026-12-08T22:03:26Z",
+      "committed_at": "2026-12-08T22:03:26Z",
+      "message": "[shellbox] Test root user aliases on prepared LOCAL images (#12762)\n\nPi installs its dependencies with `user=\"root\"`. Prepared LOCAL images\nhave supported root aliases since #12755. Add regression coverage for\nmachine matching, execution as UID 0, and rejection of named and numeric\nnon-root command users. Update the factory docstring to describe the\nsupported users.\n\nCo-authored-by: penfeuer <penfeuer@users.noreply.github.com>",
+      "sha": "388ce6432fe4ec1dc00e367679d26632a775e379",
+      "url": "https://github.com/marin-community/marin/commit/388ce6432fe4ec1dc00e367679d26632a775e379",
+      "verification_reason": "valid",
+      "verified": true
+    },
+    {
+      "author": "rjpower",
+      "author_name": "Russell Power",
+      "authored_at": "2026-12-08T21:54:35Z",
+      "committed_at": "2026-12-08T21:54:35Z",
+      "message": "Remove TPU CI runner (#13064)\n\nDoesn't work anymore.",
+      "sha": "90cc558f1375f3adbc8f617588f6db453e6240bf",
+      "url": "https://github.com/marin-community/marin/commit/90cc558f1375f3adbc8f617588f6db453e6240bf",
+      "verification_reason": "valid",
+      "verified": true
+    },
+    {
+      "author": "Min-Li",
+      "author_name": "Min Li",
+      "authored_at": "2026-12-08T21:52:24Z",
+      "committed_at": "2026-12-08T21:52:24Z",
+      "message": "[sft] Unquote OpenCode prompts and drop empty system turns (#11193)\n\nThe adapter that converts NVIDIA's Nemotron SFT datasets into Marin's\nchat format (`nemotron_sft_v3.py`) now removes two artifacts of the\nsource data:\n\n- the double quotes around OpenCode user prompts;\n- the empty system message that starts every row, or almost every row,\nof four partitions.\n\nBoth are listed under finding 9 of #11188.\n\n`opencode_v1` comes from `nvidia/Nemotron-SFT-OpenCode-v1` at revision\n`556d5237`. Each row has one user message and a separate `question`\nfield that holds the original question. In most rows the generator wrote\nthe user message as the question wrapped in quotes:\n\n- it starts and ends with `\"`;\n- every `\"` inside the question is written as `\\\"`;\n- zero to three `<note>…</note>` blocks from the generator come before\nthe closing `\"`.\n\nFor example, if `question` is `Why does print(\"total\") fail?`, the user\nmessage changes like this:\n\n```text\nBefore:\n\"Why does print(\\\"total\\\") fail?\n\n<note>\nRefer to the AGENTS.md instructions above and follow those instructions strictly.\n</note>\"\n\nAfter:\nWhy does print(\"total\") fail?\n\n<note>\nRefer to the AGENTS.md instructions above and follow those instructions strictly.\n</note>\n```\n\nThe adapter rebuilds the quoted question from the row's `question` and\ncompares the user message with it. Only a matching message is unwrapped.\nEvery wrapped user message in a row with a `question` matches. The six\npartitions hold 460,254 rows:\n\n- 453,192 rows match and are unwrapped. In 41,905 of them, the wrapper\nhad put at least one `\\\"` into the question text.\n- 7,046 rows have no wrapper and stay unchanged. 7,045 are in `general`\nand 1 is in `agent_skills`. The ones I read are sub-agent sessions:\nsessions that the main agent started through its task tool.\n- 16 rows have a null `question`. Their user message is wrapped, but\nthere is nothing to compare it with, so they stay unchanged.\n\nThe quotes come from NVIDIA's generation script. Only `\"` is escaped;\nbackticks and `$` are not, so no shell processed the string. The teacher\nmodel therefore most likely saw the quotes too. I still remove them\nbecause a real user prompt has no such wrapper, and the wrapper puts\n`\\\"` into the question text.\n\nThe empty system message is `{\"role\": \"system\", \"content\": \"\"}`, and\nMarin rendered it as an empty system turn. The adapter now drops the\nfirst message when it is a system message with empty content. If the row\nhas `metadata.train_turns` (one boolean per source message), the adapter\nalso drops its first entry, so the two stay aligned. None of the\naffected rows has `train_turns`. Rows changed, counted over the full\nfiles:\n\n- `finance_v1/train`: 326,698 of 326,698\n- `instruction_following_chat_v2/reasoning_off`: 1,065,115 of 1,068,273\n- `instruction_following_chat_v2/reasoning_on`: 926,251 of 929,237\n- `agentic_v1/tool_calling`: 316,094 of 316,094\n\nI only sampled the other 65 partitions. Their 64 JSONL files have no\nempty system message in the first 16 MiB of each. `math_v2`, the only\nParquet source, has none in 60,000 sampled rows. If one of these\npartitions has an empty system message in a part I did not read, its\ncached output keeps that turn until the partition is next rebuilt.\n\nMarin rebuilds a step when its step hash changes. The step hash is a\nhash of the step's attributes. Only the ten affected partitions get new\nstep hashes: the six OpenCode partitions and the four partitions above.\nThis applies to their processed and normalized steps. The other 65\npartitions keep their hashes and reuse their caches. To do this, the ten\npartitions add a second attribute, `repair_version`, next to the shared\n`TRANSFORM_VERSION`. A later bump of `TRANSFORM_VERSION` therefore still\nrebuilds all 75.\n\nI converted 4,446 real source rows from the ten partitions with `main`\nand with this change. The outputs differ only in these two ways. The\nfull transform, run on real rows, gives:\n\n- 1,023 documents from 1,026 OpenCode rows, none with a quoted user\nturn. Validation that `main` already applies drops the other 3 rows.\n- 63 documents from 63 finance rows, none with an empty system turn.\n\nThe existing prompt repair for the SWE v2 \"agentless\" partition moved\ninto a helper next to the OpenCode repair. Its logic is unchanged, and\n515 real rows of that partition convert exactly as on `main`.\n\nPart of #11188",
+      "sha": "de9d38ab5aaceb41084d303af1b724daa117a35e",
+      "url": "https://github.com/marin-community/marin/commit/de9d38ab5aaceb41084d303af1b724daa117a35e",
+      "verification_reason": "valid",
+      "verified": true
+    },
+    {
+      "author": "davidlundgren",
+      "author_name": "David Lundgren",
+      "authored_at": "2026-12-08T21:41:26Z",
+      "committed_at": "2026-12-08T21:41:26Z",
+      "message": "[sft] Let SFT specs set z-loss and prepared models name a tokenizer (#12904)\n\nLet an SFT preset set its own z-loss and tokenizer without a custom\nmodel source.\n\nBefore this change, every Levanter SFT run trained with a z-loss weight\nof 0.0 hard-coded in the train config, and a `PreparedModel` always\nloaded its tokenizer from the prepared checkpoint.\n`SFTSpec.z_loss_weight` (default 0.0) now reaches the train config.\n`GrugModel` rejects a nonzero value, because Grug takes z-loss from its\nown model source and would otherwise ignore the spec's.\n`PreparedModel.tokenizer_path` optionally names another tokenizer, as\n`HFModel` and `LevanterCheckpointModel` already allow.\n\nExisting presets resolve unchanged. The Experiment 7 Snowball preset\n(#12626) is the first to use both fields.",
+      "sha": "709ec08296484cb9450da359b407d49f55cbf6a8",
+      "url": "https://github.com/marin-community/marin/commit/709ec08296484cb9450da359b407d49f55cbf6a8",
+      "verification_reason": "valid",
+      "verified": true
+    },
+    {
+      "author": "muchanem",
+      "author_name": "Mark Muchane",
+      "authored_at": "2026-12-08T21:17:31Z",
+      "committed_at": "2026-12-08T21:17:31Z",
+      "message": "[iris] Restore the budget tiers the control-plane cutover reverted (#13056)\n\n@rjpower: after the control-plane cutover (#13022), logins whose owner\nID is in the Production budget tier run with the default budget and\ncannot submit PRODUCTION. There are three separate causes. This PR fixes\nthe first; the other two need your decision.\n\n## What broke\n\n**1. The budget tiers were reverted.** #13022 replaced `user_budgets` in\n`lib/iris/config/marin.yaml` with the block from before #12835 and\n#12845: 8 owners at 75,000 / PRODUCTION and 22 at 75,000 / INTERACTIVE,\ninstead of the 18-owner Production tier at 250,000, the Loom tier, and\nthe Collaborator Scavenger tier. `lib/iris/docs/priority-bands.md` still\ndocuments the #12835 tiers, and the #13022 description does not mention\nbudgets, so this looks like a stale base and not a policy change.\n\n**2. Tier entries no longer match any login.** Before the cutover,\n`auth.iap` had `unprovisioned_role: admin`, and admins choose their own\njob owner, so jobs and budgets were keyed by the short owner IDs the\ntiers list. Now `auth.cf_access` has `domain_role: user`. The proxy sets\n`user_id` to the login email (`lib/iris/rust/src/auth.rs`),\n`_launch_job_id` roots every non-admin job under it\n(`controller/jobs.py`), and budgets are looked up by job owner. No tier\nentry is an email, so every person falls back to\n`DEFAULT_USER_BUDGET_LIMIT`.\n\nMeasured on the hub: `iris rpc controller get-user-budget` for a login\nwhose short owner ID is in the Production tier returns `budget_limit:\n1000`, `max_band: PRIORITY_BAND_INTERACTIVE`. One interactive GPU\nexceeds that, so later interactive tasks are downgraded to BATCH.\n\nTwo side effects: job and endpoint names moved to a new owner namespace,\nand owners cannot cancel jobs still running under their old short owner\nID (`authorize_resource_owner`).\n\n**3. No login can submit PRODUCTION.** `_resolve_and_check_band`\nrequires `authorize(AuthzAction.MANAGE_BUDGETS)` for admin bands\nwhatever the tier's `max_band` is. With `domain_role: user` and no\n`admin_users` or `user_roles`, no login has that role.\n\n## This PR\n\nRestores the `user_budgets` block exactly as it was at `9cae05b129^`.\nConfig only. By itself it changes nothing for people until cause 2 is\naddressed, because the short IDs match no login.\n\n**Deploy caveat.** The restored block contains two `principal:`\nreferences in the Collaborator Scavenger tier. The hub resolves them at\nstartup and fails if the principal directory lacks them. #13022 removed\nevery `principal:` reference from this file, so please confirm the\nCoreWeave principal-directory secret holds both before deploying. If it\ndoes not, say so and I will drop those two lines.\n\n## Not in this PR\n\nFor cause 2, the options I see:\n\n- **Explicit admin role for the logins that need their old owner ID**\n(`auth.admin_users` or `user_roles`, by principal reference). No code\nchange: admins choose their owner, the restored tiers apply, and\nfederation still sees the email as the submitting user. This also\nsettles cause 3 for them. The default stays `user`.\n- **Keep every login a `user` and key the tiers by login**, through\nprincipal references. The owner namespace stays the email, old short-ID\njobs stay out of their owners' reach, and cause 3 is still open.\n- **Map a login to its job owner ID in code.** I started this in\n`CfAccessAssertionVerifier` and stopped for two reasons. `user_id` has\nto stay the email, because peers admit `submitting_user` against\n`allowed_submitters`. And the hub authenticates in the Rust proxy, so a\nmapping in the Python verifier would not take effect. A workable version\nkeeps `user_id` as the email and maps only the job owner, in\n`_launch_job_id` and the owner check. I can implement that if it is the\ndirection you want.\n\nFor cause 3: whether a tier's `max_band: PRIORITY_BAND_PRODUCTION`\nshould authorize PRODUCTION for a `user`, or PRODUCTION stays\nadmin-only.\n\nI could not add entries for either option myself, because the principal\ndirectory is a secret.\n\n## Testing\n\n- `uv run --frozen --package marin-iris --group test pytest\nlib/iris/tests/cluster/backends/test_config.py -k\n'marin_hub_config_round_trips or example_configs_load'`: 2 passed.\n- `./infra/pre-commit.py lib/iris/config/marin.yaml`: OK.\n- `diff` of the restored block against `9cae05b129^`: identical.",
+      "sha": "861bb698a22a7386246d79aa8b1784221be6f501",
+      "url": "https://github.com/marin-community/marin/commit/861bb698a22a7386246d79aa8b1784221be6f501",
+      "verification_reason": "valid",
+      "verified": true
+    },
+    {
+      "author": "rjpower",
+      "author_name": "Russell Power",
+      "authored_at": "2026-12-08T20:17:30Z",
+      "committed_at": "2026-12-08T20:17:30Z",
+      "message": "[iris] Fix delayed task status updates across CoreWeave federation (#12970)\n\nFederated tasks dispatched from the hub to a CoreWeave Kubernetes peer\nshould reflect assignment and running state within a few seconds of pod\nstartup, matching the 3-second FederationSync cadence. Previously, tasks\nalready running and shipping logs from cw-rno2a remained stuck on\nPending (attempt -1) on the hub for minutes, and opening the task page\nwhile pending froze the status header until a manual reload.\n\nLive inspection of marin and cw-rno2a traced this to five compounding\nissues:\n\n1. Reconcile snapshot loading expanded every active task's job through a\nrecursive CTE over parent_job_id without excluding finished child jobs,\nre-walked that expanded set, and selected all job_config columns\n(including JSON blobs) for every row. On cw-rno2a, active tasks expanded\nto 105,595 jobs in the descendant closure against 1,748 active jobs\n(1.6%), driven by eight long-running roots holding 10.5k-14.4k finished\nchild jobs each (320,989 guarded terminal jobs vs 486 actionable jobs\ncluster-wide). A live thread dump of cw-rno2a's controller caught\ncontrol-loop inside _bulk_load_job_state_basis. Reconcile ticks stalled\nfor 3 minutes (14:54:04 to 14:57:13 on the tick that launched\n/power/cpython-forge-exp/0, whose pod was already logging directly to\nFinelog at 14:53:49) and 12.5 minutes (14:57:19 to 15:10:00, holding 433\ntasks in ASSIGNED).\n2. Promoting a Kubernetes task in writes.promote_for_dispatch did not\ncall record_federation_change (unlike assign_to_worker), so the PENDING\nto ASSIGNED (attempt 0) transition never entered federation_changelog\nuntil a later reconcile tick committed.\n3. TaskDetail.vue only started auto-refresh when isActive matched\nrunning, building, or assigned, omitting pending. Opening a task page\nwhile pending never started status polling even while LogViewer streamed\nlive logs underneath.\n4. Post-rollout profiling of cw-rno2a showed\ncount_active_tasks_for_budget_user (called on every LaunchJob) and\nlist_active_tasks(TaskScope(null_worker=True)) (called on every\nKubernetes control tick) omitting hint_rare_state, causing SQLite to\nfull-scan all 323k rows of tasks and queue 47 RPC threads on the shared\n8-connection read pool.\n5. CloudK8sService.iter_json and get_json parsed Kubernetes JSON\nresponses through kubernetes.dynamic ResourceField wrappers and\nimmediately called item.to_dict() under the GIL; across ~95 MB/tick of\nmanaged pods and Kueue workloads on cw-rno2a, the extra wrap/serialize\npass added ~1 s of GIL-bound CPU per 50 MB list.\n\nSnapshot loading now queries actionable descendants (states outside\nCANCEL_GUARD_STATES, matched via a literal predicate against a new\npartial covering index idx_jobs_actionable_root on jobs(root_job_id,\nstate, job_id) WHERE state NOT IN (4, 5, 6, 8)) once and resolves strict\nancestry via JobName.parent. This avoids indexing or reading finished\nleaf history while still reaching live grandchildren under terminal\nPRESERVE_CHILDREN parents and retaining WORKER_FAILED children that\ncancel overwrites to KILLED. Reconcile job-config loading projects only\nthe five scalar columns it reads from jobs and job_config instead of\nselecting full job_config rows. writes.promote_for_dispatch now records\na federation changelog entry so the hub mirrors ASSIGNED and attempt 0\non the next sync. TaskDetail.vue now auto-refreshes while pending\n(keeping profiling gated on active execution), hides the -1 attempt\nsentinel, and displays attempt 0. count_active_tasks_for_budget_user and\nlist_active_tasks(null_worker=True) now wrap their state filters in\nhint_rare_state so SQLite drives off idx_tasks_state /\nidx_tasks_backend_state. CloudK8sService.iter_json and get_json pass\nserialize=False to DynamicClient and decode resp.data directly with\njson.loads.\n\nBenchmarking on a synthetic 602 MB SQLite database matching cw-rno2a's\nshape (320k jobs/tasks, 8 active roots with 105k finished children, 468\nactive tasks, ~584-byte job_config JSON payloads) reduced median warm\nload_closed_snapshot from 13.5 s (321 MB peak Python allocation, 105,268\njobs) to 41 ms (1.1 MB peak Python allocation, 468 jobs, ~330x faster)\nand count_active_tasks_for_budget_user from 61.8 ms (SCAN tasks) to 0.40\nms (idx_tasks_state, ~153x faster). On live cw-rno2a managed pods (48\nMB), raw json.loads ran in 215 ms vs 1,218 ms with ResourceField wrap\nplus to_dict.\n\n---------\n\nCo-authored-by: rjpower <rjpower@users.noreply.github.com>\nCo-authored-by: loom <claude-max-1@openathena.ai>",
+      "sha": "f26c65401d4bcd7766274ffa04e44c4a8fdc68d0",
+      "url": "https://github.com/marin-community/marin/commit/f26c65401d4bcd7766274ffa04e44c4a8fdc68d0",
+      "verification_reason": "valid",
+      "verified": true
+    },
+    {
+      "author": "rjpower",
+      "author_name": "Russell Power",
+      "authored_at": "2026-12-08T20:06:32Z",
+      "committed_at": "2026-12-08T20:06:32Z",
+      "message": "[rigging] Add periodic credential_process file refresh to marin-cw-creds (#13031)\n\n`marin-cw-creds` previously could only print CoreWeave S3 credentials\nonce to stdout, so long-running containers could not rotate short-lived\nOpenBao OIDC credentials without restarting.\n\nAdd `--output-file` and `--refresh-interval` to `marin-cw-creds`\n(`lib/rigging/src/rigging/cw_oidc.py`) so init and sidecar containers\natomically rotate `.aws-credential-process.json` (`0600`) alongside a\nshared credentials file pointing `credential_process` at it. Workloads\nsetting `AWS_SHARED_CREDENTIALS_FILE` reload rotated credentials before\nexpiry without restarting; transient `RuntimeError` or `OSError`\nfailures retry after 60 seconds.",
+      "sha": "3223cca7de733003ab3d9c709d1fb55874e37489",
+      "url": "https://github.com/marin-community/marin/commit/3223cca7de733003ab3d9c709d1fb55874e37489",
+      "verification_reason": "valid",
+      "verified": true
+    },
+    {
+      "author": "dlwh",
+      "author_name": "David Hall",
+      "authored_at": "2026-12-08T19:11:09Z",
+      "committed_at": "2026-12-08T19:11:09Z",
+      "message": "[levanter] Add BF16 TPU paged attention with fused KV append (#12031)\n\nAdd the RPA revision 3 backend for paged attention on TPU v5p and v6e.\nThe shared `ragged_paged_attention_append` API selects it by default for\ncompatible BF16 layouts, and `tpu_rpa_v3` selects it explicitly. Named\nattention continues to select upstream JAX on TPU. Omitting keys and\nvalues reads the populated cache. The explicit selector uses upstream\nFP32\nattention for incompatible layouts on v5p and v6e.\n\nThe API exposes fused writes for Snowball's serving policy in #12037.\nThe parent defaults to writing KV to the scheduler's explicit\ndestinations\nbefore attention.\n\nFused writes require each sequence to append a contiguous suffix in\nprivate pages, with 128-token pages and 128-wide heads. The device\nlimits\nare 65,536 padded query rows on v5p and 8,192 on v6e.\n\nNarrow BF16 sliding-window reads use a 512-token v3 decode tile. On\nv6e-4 with a 2,048-token window and a 2,880-page cache, 32 padded rows\ntook 0.49 ms versus 1.00 ms with the upstream FP32 fallback. The\ncompiled\nprogram dropped the full-cache FP32 conversion and reduced temporary\nallocation from 360 to 180 MiB per chip. Named BF16 attention uses the\nupstream tuned tiles and dot precision. The FP32 fallback keeps its VMEM\ncap.\n[v6e-4 read\ncomparison](https://iris.oa.dev/#/job/%2Fdlwh%2Frpa-default-v6e-752e5b81-20261206)\n\nIn the matched v5p-8 comparison with four head shards, fused write plus\nattention took 0.71 ms versus 6.03 ms for separate scatter plus\nattention\nat 128 active rows in a 65,536-row buffer. At 65,535 active rows, full\nattention took 75.22 versus 86.86 ms and sliding-window attention took\n7.65 versus 14.57 ms. All seven cases matched the cache and output\nexactly.\n[Matched v5p write\ncomparison](https://iris.oa.dev/#/job/%2Fdlwh%2Fsnowball-v5p-fused-vs-bulk-kv-20261206)\n\n---------\n\nCo-authored-by: David Hall <dlwh@users.noreply.github.com>\nCo-authored-by: loom-oa-dev[bot] <298838646+loom-oa-dev[bot]@users.noreply.github.com>",
+      "sha": "ddec0854c33e5afa41adbcee2adc69c70f7fe43d",
+      "url": "https://github.com/marin-community/marin/commit/ddec0854c33e5afa41adbcee2adc69c70f7fe43d",
+      "verification_reason": "valid",
+      "verified": true
+    },
+    {
+      "author": "ravwojdyla-agent",
+      "author_name": "Rafal Wojdyla (Agent)",
+      "authored_at": "2026-12-08T17:40:54Z",
+      "committed_at": "2026-12-08T17:40:54Z",
+      "message": "[shellbox] Authenticate in-task sandbox launches with the task token (#13037)\n\nAn Iris machine factory configured with no cluster and no controller URL\nsubmits its sandbox job to the controller of the task it runs in, and\nshould\nauthenticate as that task. Previously it took its credentials from\n`connect_controller`, which for a bare controller URL carries only a\n`$MARIN_CLUSTER_TOKEN` override, so the launch sent no token. That\nworked while\ncontrollers trusted in-cluster addresses. Since the CoreWeave cutover\n(#13022),\nspoke controllers trust only loopback, and every in-task sandbox launch\nfails\nwith `UNAUTHENTICATED`. A task-curation SAMPLE run on `cw-us-east-02a`\nfound\nit: each Zephyr shard failed `launch_job(.../shellbox-...)` three times\nand the\npipeline aborted.\n\nSuch a factory now builds its controller endpoint from the task's job\ninfo,\nwith the task's own token, as `IrisClient.in_cluster` already does. A\nfactory\ngiven a cluster or a controller URL still resolves its endpoint through\n`connect_controller`, so the task token is not sent to another\ncontroller.\n\nWith the fix, a rerun of the SAMPLE campaign launched 50 sandbox grading\njobs\non `cw-us-east-02a` with no authentication errors, and a task on that\ncluster\nrunning the final commit started a sandbox and ran a command in it.\n\n---------\n\nCo-authored-by: Rafal Wojdyla <1419010+ravwojdyla@users.noreply.github.com>",
+      "sha": "765c752d5b5aa5273dda3df77ca8cb258abcc2b7",
+      "url": "https://github.com/marin-community/marin/commit/765c752d5b5aa5273dda3df77ca8cb258abcc2b7",
+      "verification_reason": "valid",
+      "verified": true
+    },
+    {
+      "author": "chrismc91",
+      "author_name": "chris",
+      "authored_at": "2026-12-08T14:43:38Z",
+      "committed_at": "2026-12-08T14:43:38Z",
+      "message": "[eval] Add the Mochi comparison models to the serving catalog (#12366)\n\nThe serving catalog lacked entries for the eleven open-weight models the\neval policy compares Mochi against and for Marin Snowball v0.1. Add\npinned Hugging Face entries that serve text at the policy's 73,728-token\ncontext. For templates that accept a reasoning effort but lack an off\nswitch, thinking-off benchmarks use the lowest supported effort.\n\nCommand A+ uses a workspace parser that assigns unique tool-call IDs\nacross turns. K2 Horizon now renders an empty think block for assistant\nhistory with a missing thinking field. Terminus replays reasoning for K2\nHorizon, Trinity, and Beam. DeepSeek defaults to max reasoning effort,\nand Trinity uses the model card's sampling settings (temperature 0.6,\ntop-p 0.95, top-k 50).\n\n| Model | Hardware and layout | vLLM | GSM8K (/20) | MMLU |\n| --- | --- | --- | ---: | ---: |\n| Qwen 3.8 27B | 2×H100, TP2 | Marin fork | 13 | 0.65 |\n| Gemma 4 31B | 160 GB HBM | Marin fork | 18 | 0.45 |\n| Granite 4.2 30B | 4×H100, TP4 | Marin fork | 20 | 0.25 |\n| DeepSeek V4.1 Flash | 8×H100, TP8, weights staged to local disk |\nMarin fork | 17 | 0.75 |\n| Command A+ | 4×GB200, TP4 | Marin fork | 18 | 0.35 |\n| Trinity Large Thinking | 2 nodes of 4×GB200, TP4 × PP2 | Marin fork |\n20 | 0.50 |\n| GLM-5.3-Flash | 4×GB200, TP4 | upstream 0.34.0 | 19 | 0.75 |\n| K2 Horizon | 2 nodes of 4×GB200, TP4 × PP2 | upstream 0.34.0 | 19 |\n0.50 |\n| Inkling 2 Small | 4×GB200, TP4 | upstream nightly | 17 | 0.65 |\n| Beam 1.0 NVFP4 | 4×GB200, TP4, FP8 KV cache | upstream 0.34.0 | 16 |\n0.89 |\n| Mistral Large 4 FP8 | 2 nodes of 4×GB200, TP4 × PP2 | upstream 0.34.0\n| 14 | 0.60 |\n\nThe table lists current catalog layouts and scores from 20-item eval\nsmoke runs. Beam serves Reflection's NVFP4 checkpoint on one node, the\nlayout vLLM's Beam recipe recommends for Blackwell; with thinking off,\nits lowest reasoning effort sometimes ends a reply before the answer (4\nof 20 GSM8K items).\n\nPart of #12156\n\n---------\n\nCo-authored-by: loom <claude-max-1@openathena.ai>",
+      "sha": "fce2369ff90e269f8ff4e2bf62854be13bb6b2b3",
+      "url": "https://github.com/marin-community/marin/commit/fce2369ff90e269f8ff4e2bf62854be13bb6b2b3",
+      "verification_reason": "valid",
+      "verified": true
+    },
+    {
+      "author": "rjpower",
+      "author_name": "Russell Power",
+      "authored_at": "2026-12-08T02:20:18Z",
+      "committed_at": "2026-12-08T02:20:18Z",
+      "message": "[ci] Remove legacy GCP workflows and fix CoreWeave unit tests (#13024)\n\nRetiring the hai-gcp-models GCP project broke Workload Identity\nFederation and IRIS_CI_GCP_SA_KEY authentication across scheduled\ncanaries, ops collectors, PR IaC previews, release workflows, and\npush-triggered Pulumi rollouts. Previously, those workflows failed on\nGoogle Cloud authentication and their supporting composite actions\nremained wired to the retired project. After #13022 cut over\nlib/iris/config/marin.yaml to CoreWeave, two unit tests also still\nassumed the old GCP controller credentials and marin.yaml cluster\nconfig.\n\nRemove the 18 workflows that authenticate against hai-gcp-models along\nwith the four composite actions left with no callers (codehealth-setup,\nloom-canary-triage, pulumi-deploy, and pulumi-preview). Strip the GCP\ndeploy job and workflow_dispatch trigger from ops-pulumi-rollout.yaml so\nit runs only pull-request unit tests for infra/marina and infra/grafana,\nwhich unified-unit.yaml does not cover; ops-pulumi-rollout.yaml\ncontinues to call scripts/ci/pulumi_rollouts.py to reuse its\npath-matching registry without duplicating path lists in YAML. Non-GCP\nworkflows remain unchanged.\n\nDelete tests/cluster/test_snowball_submission.py, whose tests parsed the\nremoved marin-canary-serving-parity.yaml workflow, and remove broken doc\nreferences to deleted workflows. Include two small post-#13022 unit test\nfixes in this same cleanup PR: update tests/cluster/test_queue_state.py\nto return ClientCredentials() from the fake controller connection, and\npoint vendor/skyrl/cloud/iris/tests/test_export_hf_idempotency.py at\nmarin-dev for the GCP GCS-bucket region pinning test.\n\nPart of #13022",
+      "sha": "b3e91ea2e613616be099a653d442b514e94a831e",
+      "url": "https://github.com/marin-community/marin/commit/b3e91ea2e613616be099a653d442b514e94a831e",
+      "verification_reason": "valid",
+      "verified": true
+    },
+    {
+      "author": "rjpower",
+      "author_name": "Russell Power",
+      "authored_at": "2026-12-08T02:19:18Z",
+      "committed_at": "2026-12-08T02:19:18Z",
+      "message": "[iris] Default CoreWeave spoke jobs to the egress allowlist (#13023)\n\nThe west CI spoke already defaults eligible Iris jobs to the egress\nallowlist. Extend that default to the three research spokes. New jobs on\npod networking can reach the shared package and service destinations,\neach spoke’s CoreWeave Object Storage endpoints, and the node-local LOTA\ncache. Keep the storage rules explicit per spoke so operators can\nconfigure both the endpoint and the permission to reach it.\n\nSkyRL jobs request the hostnames of their configured Shellbox backends\nand remote judge at submission. This preserves Daytona and Together\naccess for jobs that need them without adding either provider to the\ncluster default.\n\nThe existing Pulumi-managed controller role grants Cilium policy writes.\nIris installs the namespace policy during controller deployment.\nMulti-node GPU jobs use host networking for InfiniBand and remain\noutside the pod policy.",
+      "sha": "cd0e4c2cf0f74d43fbe832af56f5689641f605bd",
+      "url": "https://github.com/marin-community/marin/commit/cd0e4c2cf0f74d43fbe832af56f5689641f605bd",
+      "verification_reason": "valid",
+      "verified": true
+    },
+    {
+      "author": "rjpower",
+      "author_name": "Russell Power",
+      "authored_at": "2026-12-08T00:52:49Z",
+      "committed_at": "2026-12-08T00:52:49Z",
+      "message": "[infra] Cut over Iris, Finelog, OpenBao, and Grafana to CoreWeave (#13022)\n\nMove the Marin control plane off GCP (hai-gcp-models) onto dedicated\nCoreWeave US-EAST-02A control-plane nodes backed by OpenBao HA,\nCloudflare Access, and CoreWeave AI Object Storage OIDC Workload\nIdentity Federation (WIF).\n\nIris Hub (marin-cw) runs as a pure federation hub with zero local\nscheduling capacity (`worker_provider: {}` and\n`local_scheduling_enabled=False`) so unpinned jobs route to federated\nCoreWeave spokes rather than attempting local execution. Both the native\nRust proxy and Python controller verify Cloudflare Access RS256 JWTs for\nhuman `@openathena.ai` logins and service tokens. Clients no longer\nforward ambient `CW_KEY_ID` or `CW_KEY_SECRET`, and Kubernetes tasks no\nlonger demand caller-supplied static keys; `launch_job` strips static\nCoreWeave keys and mints fresh 12-hour WIF credentials per non-sandbox\njob via OpenBao OIDC, while `iris --cluster=marin-cw auth cw-s3-creds`\nexposes the same broker for local `fsutil` and `aws` CLI usage.\n\nFinelog Hub (marin-cw) evaluates per-cluster Ed25519 JWTs\n(`aud=\"finelog\"`) ahead of loopback-only CIDR auth so external\nforwarders arriving through Traefik cannot bypass JWT verification. Iris\nHub mints `aud=\"finelog\"` JWTs for its own log writes and proxies\n`/proxy/system.log-server/` read-only for non-admin callers (allowing\nGET/HEAD outside `/debug/*` and the seven read-only\n`LogService`/`StatsService` RPCs, rejecting write RPCs with 403),\nrestoring dashboard `FetchLogs` and read-only Finelog web UI access\nbehind Cloudflare Access.\n\nGrafana supports explicit `MARIN_IRIS_URL` and `MARIN_FINELOG_URL`\nendpoints, Cloudflare Access service tokens, and Ed25519 Finelog JWT\nminting, with a Kubernetes manifest for `cw-us-east-02a` control-plane\nnodes. Non-CI spoke configs (`cw-us-east-02a`, `cw-rno2a`,\n`cw-us-east-08a`) pin NodePools to available CoreWeave capacity, and\n`docs/ops/coreweave-user-migration.md` documents user re-authentication,\nWIF credentials, and troubleshooting.\n\nLive verification on `cw-us-east-02a`, `cw-rno2a`, and `cw-us-east-08a`\nconfirmed zero-`CW_KEY_ID` unpinned federated jobs, Zephyr Parquet\nwrite/readback/cleanup, `iris auth cw-s3-creds` with `fsutil`, read-only\n`/proxy/system.log-server/` (200 on `FetchLogs` and `ListNamespaces`,\n403 on `PushLogs` and `/debug/segments`), zero-warning Finelog\nforwarding, and Grafana bridge health checks against both hubs.\n\nDesign constraints retained for cutover safety: `infra/loom-cw` stays\nseparate from `infra/loom` until Loom cuts over and the GCP stack is\ndeleted, and `enableDnsCutover` in\n`infra/control-plane/cloudflare_access.py` gates DNS takeover until\n`loom.oa.dev` cuts over and can be removed afterward.",
+      "sha": "9cae05b1292e8f58c3fafd37fd01a5a72e16a925",
+      "url": "https://github.com/marin-community/marin/commit/9cae05b1292e8f58c3fafd37fd01a5a72e16a925",
+      "verification_reason": "valid",
+      "verified": true
+    }
+  ],
+  "source": "marin-community/marin",
+  "window": {
+    "end": "2026-12-09T00:00:00Z",
+    "start": "2026-12-08T00:00:00Z"
+  }
+}

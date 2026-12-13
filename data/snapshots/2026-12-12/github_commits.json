@@ -1,0 +1,142 @@
+{
+  "commit_count": 12,
+  "commits": [
+    {
+      "author": "karansag",
+      "author_name": "Karan Sagar",
+      "authored_at": "2026-12-12T22:45:12Z",
+      "committed_at": "2026-12-12T22:45:12Z",
+      "message": "[docs] Describe the US-EAST-08A quota the hero's temporary checkpoints share (#13237)\n\nThe hero-run cutover runbook should not state a quota figure for\nUS-EAST-08A, where the hero writes its temporary checkpoints to\n`hero-checkpoints`. The `100 TiB` figure there was out of date. It also\nimplied the bucket had its own quota, when that zone's quota also covers\n`marin-us-east-08a`, the shared scratch bucket for every CoreWeave\ncluster.\n\nThe paragraph now names both buckets in the zone and relies on the live\nFinelog `storage.usage` reading, or `python -m\nscripts.ops.storage.coreweave_usage --dry-run`, that it already gives\nbelow.",
+      "sha": "29db29e7715816680d484991d61abb2e6b48d358",
+      "url": "https://github.com/marin-community/marin/commit/29db29e7715816680d484991d61abb2e6b48d358",
+      "verification_reason": "valid",
+      "verified": true
+    },
+    {
+      "author": "yonromai",
+      "author_name": "Romain Yon",
+      "authored_at": "2026-12-12T21:42:51Z",
+      "committed_at": "2026-12-12T21:42:51Z",
+      "message": "[hublot] Follow active runs and pause on a saved rollout (#13257)\n\nHublot used to keep the time range and rollout snapshot it opened with.\nChecking an active run meant reloading the page and finding your place\nagain.\n\nOverview now checks Finelog every 15 seconds for training and inference\nactivity. Rollouts checks FineStore every 10 seconds. Workers can wait\nfor other samples and grading before saving a group, so the two tabs\nadvance independently.\n\nHublot reuses token and tool-call counts from the previous snapshot and\napplies corrections by row version. On one active run, the first table\ntook about 90 seconds to build. After that, all 264 attempts published\nduring the check appeared within 15 seconds.\n\nSelecting a time range or reading a row pauses updates. Shared links\nkeep the saved snapshot. **Check latest** picks up late attempts after\ntraining ends. The browser remembers column choices.\n\n---------\n\nCo-authored-by: Romain Yon <1596570+yonromai@users.noreply.github.com>",
+      "sha": "f58304497ad87adff36171f57a5c4b3947176391",
+      "url": "https://github.com/marin-community/marin/commit/f58304497ad87adff36171f57a5c4b3947176391",
+      "verification_reason": "valid",
+      "verified": true
+    },
+    {
+      "author": "yonromai",
+      "author_name": "Romain Yon",
+      "authored_at": "2026-12-12T17:08:52Z",
+      "committed_at": "2026-12-12T17:08:52Z",
+      "message": "[hublot] Find repeated task failures and inspect saved rollouts (#13098)\n\nHublot showed rollout activity for a run. To find out why one task kept\nfailing, users had to query its FineStore archive. The Rollouts tab now\nlets users rank tasks by failures or retries and open each attempt’s\nconversation or error.\n\nIn [a training\nrun](https://wandb.ai/marin-community/marin-rl/runs/a41669fb3994), a\ntask had eight samples and three retries. Four of its eleven attempts\nfailed. The first sample timed out before the conversation began. The\nretry earned a grade of zero. That score didn’t add to the failure\ncount. Hublot also shows how many failures came from invalid\nsubmissions.\n\nUsers can sort by response length and search messages and tools on\ndemand. Conversation time appears only when the producer records\n`timing/conversation`. The available runs lack this metric, so a fixture\ncovers timing. Links pin the archive commit so they still open the same\nmessage or failure after new writes.\n\nOn [Ben Feuer’s 50-update\nrun](https://github.com/marin-community/marin-logbooks/issues/115#issuecomment-7476056066),\na local browser showed the first page of 28,905 attempts in 40 seconds.\nGrouping them into 3,307 tasks took 244 ms. Sorting by longest reply\ntook 75 ms and put the 73,991-token reply first. All token and tool\ncounts matched the reader in #13177.\n\nThe tab requires archive read access and the FineStore reader in #13240.\nHublot reads the Finelog catalog directly because Marina omits the\ntraining package that writes it. For older runs it checks the\ncoordinator startup log. FineStore’s public rollout lookup opens the\nlatest commit, so Hublot reads saved attempts from the pinned view.\n\n---------\n\nCo-authored-by: Romain Yon <1596570+yonromai@users.noreply.github.com>",
+      "sha": "7d90b915958a6e67901765fc76531ccf3da56da6",
+      "url": "https://github.com/marin-community/marin/commit/7d90b915958a6e67901765fc76531ccf3da56da6",
+      "verification_reason": "valid",
+      "verified": true
+    },
+    {
+      "author": "yonromai",
+      "author_name": "Romain Yon",
+      "authored_at": "2026-12-12T16:42:52Z",
+      "committed_at": "2026-12-12T16:42:52Z",
+      "message": "[finestore] Read selected Arrow columns in batches by shard (#13240)\n\nFineStore normally picks the newest row for each key before returning\ndata. On [Ben Feuer’s 50-update\nrun](https://github.com/marin-community/marin-logbooks/issues/115#issuecomment-7476056066),\na prototype that merged full conversations before counting tokens hit a\n4 GiB memory limit.\n\n`ReadView.shard_batches` now returns one generator per Parquet file.\nEach `ShardBatch` pairs selected fields in `rows` with their keys and\nversions in `identity`. Different batches can contain different versions\nof the same key.\n[Hublot](https://github.com/marin-community/marin/blob/10b400a338e6b55b2f736409b3e9ca91ecce069f/infra/marina/apps/hublot/backend/rollouts.py#L281-L307)\ncounts tokens and tool calls first, then calls `newest_rows` across\nshards to keep the latest counts for each key.\n\nA trial using only range reads hit the three-minute cutoff. The new\nreader fetches a shard in one request if it fits the view’s cache budget\nand is at most 32 MiB. Larger shards use range reads. Hublot no longer\nsets a buffer limit. Existing readers keep their current behavior.\n\nOn the same snapshot, Hublot made one read for each of the 339\nconversation shards. With a three-core limit, two cold builds took 38\nand 41 seconds and peaked at 713 and 725 MiB of resident memory. For all\n28,905 attempts, total tokens, longest reply length and tool-call counts\nmatched #13177.\n\n---------\n\nCo-authored-by: Romain Yon <1596570+yonromai@users.noreply.github.com>",
+      "sha": "b1e68c87a377d4ddcf89ab611da5ae9ba62da18e",
+      "url": "https://github.com/marin-community/marin/commit/b1e68c87a377d4ddcf89ab611da5ae9ba62da18e",
+      "verification_reason": "valid",
+      "verified": true
+    },
+    {
+      "author": "penfever",
+      "author_name": "Ben Feuer",
+      "authored_at": "2026-12-12T14:11:10Z",
+      "committed_at": "2026-12-12T14:11:10Z",
+      "message": "[harbor] Save redacted command-failure evidence with bounded writes (#11808)\n\nFailures in commands run by installed agents need the final error and\nfull output without exposed credentials. Previously, exceptions kept the\nfirst 1,000 output characters and debug logs included environment\nvalues. Save redacted command output, retain its error tail in the\nexception, and log environment key names.\n\nThe failure handler runs on a shared async trial event loop, and log\npaths may point to object storage. Redact, serialize, and publish\nfailure evidence on Harbor’s background writer. Existing required job,\ntrial, and trajectory writes use the same helper to keep admission and\ncompletion handling in one place. Required writes wait asynchronously\nfor queue capacity and have upload deadlines, so slow storage does not\nblock the shared event loop. Diagnostic tails inspect extra output\nbefore the truncation point and suppress partial secrets at the start of\nthat window. Debug-only redaction runs only when debug logging is\nenabled.\n\n---------\n\nCo-authored-by: penfeuer <penfeuer@users.noreply.github.com>\nCo-authored-by: loom <claude-max-1@openathena.ai>",
+      "sha": "6206e862e0ede76555e5a7d20f20fd8dee98778a",
+      "url": "https://github.com/marin-community/marin/commit/6206e862e0ede76555e5a7d20f20fd8dee98778a",
+      "verification_reason": "valid",
+      "verified": true
+    },
+    {
+      "author": "XiaoyuanWang111",
+      "author_name": "Xiaoyuan Wang",
+      "authored_at": "2026-12-12T13:46:50Z",
+      "committed_at": "2026-12-12T13:46:50Z",
+      "message": "[task-curation] Drop defective NuminaMath-LEAN tasks, label the rest (#12266)\n\nDrop the NuminaMath-LEAN tasks whose hypotheses contradict each other or\nthat two LLM judges flagged as vacuous or as giving the answer away, and\nlabel the rest, as Robertboy18 suggested in #10842.\n\nA task is rejected as `contradictory_hypotheses` when `by intros;\nfail_if_success guard_target =ₛ False; exfalso; grind` proves it. That\nreply ignores the conclusion, so any reply that derives `False` from the\nhypotheses scores on such a task. It rejects 29 of the 4,033 tasks,\namong them the four named in #10842. The `fail_if_success` step makes\nthe reply fail on the 22 statements whose conclusion is `False`, such as\n`number_theory_4635` (\"Is it possible to have 50 coins ... worth $3?\"),\nwhere deriving `False` is the proof the problem asks for; without it, 3\nof them would be rejected. The check finds only the contradictions\n`grind` derives from the hypotheses it introduces, so it is a lower\nbound.\n\nThe 460 tasks that Robertboy18's two LLM judges both flagged\n(https://github.com/marin-community/marin/issues/10842#issuecomment-7139831462)\nare in `numina_statement_flags.json`, without the 4 that a third pass\nfound faithful. As he suggested, the 133 judged vacuous and the 116\nwhose hypotheses give away the answer or a key step are rejected as\n`judged_vacuous` and `judged_given_away`, after the contradiction check,\nand the 153 judged weaker and the 54 judged different keep the label\n`lean.statement_flag`. 26 of the 29 contradictory tasks are among the\nvacuous ones; the other 3 restate problems whose own conditions are\ninconsistent. With both checks 252 tasks are rejected and 3,781 remain.\nThe list names tasks by theorem name, and three names are shared:\n`my_favorite_theorem` is matched by uuid, and `inequalities_202307` and\n`number_theory` by reading the statements (uuids `79ad5035` and\n`c9ff6926`).\n\nEvery remaining task gets the label `lean.fixed_reply`: `proved`,\n`not_proved` or `unknown`, for the fifteen-tactic `first | (rfl; done) |\n... | (exact?; done)` reply measured in #10842. It proves 938 of the\n3,781 (24.8%). On the rejected given-away tasks it proves 68 of 116,\nagainst 903 of the 3,570 remaining unflagged tasks (25.3%). 11 tasks are\n`unknown`: 10 compiles reach the grader's 120 s candidate allowance even\nwhen run one at a time, and one is killed when it passes a 14 GiB memory\nlimit. An unknown task is neither rejected nor labeled easy. `first`\ndoes not catch a runtime error, so when `simp` or `decide` reaches the\nmaximum recursion depth the reply fails even where a later tactic would\nsucceed (6 of 795 tasks in the #10842 sample); the label describes the\nreply as written. Training selection does not read labels yet; dropping\nor downweighting easy tasks is a later change.\n\nThe contradiction and fixed-reply outcomes come from\n`numina_replies.json` (227 KB), which `check_statements.py numina\n--write-replies` writes by compiling both replies on every task in the\ngrader's candidate form with the Lean and Mathlib that `lean.Dockerfile`\npins; it records the dataset revision, the toolchain and the reply\ntexts. The file is not checked in: the recipe fetches it by URL and\nSHA-256 from a gist pinned to a revision\n(https://gist.github.com/XiaoyuanWang111/5a7f19bdfb58ba9940300d11f14d8a41/972bb14061d34ff08cd17c40ca6483ae71f8e1c0),\nas it fetches the Prime lists. Conversion fails when the file holds\nother replies, comes from a different check than `numina_proofs.json`,\nor has no outcome for a task. Curation never runs Lean, and the recipe\nversion goes from 2 to 3.\n\nGraded through the unmodified `lean_grade.py`, both replies matched the\ncheck on 20 sampled tasks (40 of 40), and the guarded contradiction\nreply scored as expected on 7 tasks, two of them statements whose\nconclusion is `False`. Compiling 55 tasks a second time gave the same\n110 outcomes.\n\nPart of #10842\n\n---------\n\nCo-authored-by: Xiaoyuan Wang <174581044+XiaoyuanWang111@users.noreply.github.com>",
+      "sha": "43a565c9e5ffdf83eb7d8a08fc5f676aee7aa19f",
+      "url": "https://github.com/marin-community/marin/commit/43a565c9e5ffdf83eb7d8a08fc5f676aee7aa19f",
+      "verification_reason": "valid",
+      "verified": true
+    },
+    {
+      "author": "penfever",
+      "author_name": "Ben Feuer",
+      "authored_at": "2026-12-12T13:34:54Z",
+      "committed_at": "2026-12-12T13:34:54Z",
+      "message": "[verifyit] Accept ANSWER: and answer: answer-line labels (#13220)\n\nThe McqSpec `ANSWER_LINE` grader scored a correct `ANSWER: B` or\n`answer: B` as 0: the shared `ANSWER` regex matched only an exact\n`Answer:` label. PR #12839 (FineDNA GenomeQA) measured `B` = 1 versus\n`ANSWER: B` = 0, and 10,148 of 14,027 GenomeQA prompts instruct\nuppercase `ANSWER:`.\n\nCompile the `ANSWER` pattern with `re.IGNORECASE`, including the\n`(?!Answer)` repeated-label lookahead, so `Answer: answer B` still\nextracts nothing. The captured letter keeps its case handling and is\nnormalised upstream (`grade_mcq_candidate`, the GenomeQA scorer). The\ncascade mcqa scorer already matched case-insensitively.\n\nCase-sensitive callers checked: `answer_letters` is also used by\ntaskcompendium's GenomeQA scorer, which uppercases the result; other\ncallers pass already-extracted letters through `grade_mcq_candidate`.\n\nFixes #13219\n\n---------\n\nCo-authored-by: penfeuer <penfeuer@users.noreply.github.com>",
+      "sha": "c9fe72c947af43fe83ba754273ffbf96831133db",
+      "url": "https://github.com/marin-community/marin/commit/c9fe72c947af43fe83ba754273ffbf96831133db",
+      "verification_reason": "valid",
+      "verified": true
+    },
+    {
+      "author": "dlwh",
+      "author_name": "David Hall",
+      "authored_at": "2026-12-12T06:56:54Z",
+      "committed_at": "2026-12-12T06:56:54Z",
+      "message": "[levanter] Keep Snowball KV pages in a layer-stacked buffer (#12029)\n\nKeep all Snowball KV pages in one buffer with a layer axis. The shared\nprefill and decode scan updates one layer's slice at a time and avoids\nstacking and unstacking the cache on every model call. Cloning a partial\npage copies it across all layers.\n\nPacked generation matched a full forward pass with tensor and expert\nparallelism, including two generations that shared a prompt.",
+      "sha": "6014ba45ac682d79203e0ac14ebcfe2cd6f1d473",
+      "url": "https://github.com/marin-community/marin/commit/6014ba45ac682d79203e0ac14ebcfe2cd6f1d473",
+      "verification_reason": "valid",
+      "verified": true
+    },
+    {
+      "author": "davidlundgren",
+      "author_name": "David Lundgren",
+      "authored_at": "2026-12-12T02:46:05Z",
+      "committed_at": "2026-12-12T02:46:05Z",
+      "message": "[grug] Train H100 ladder rungs through every stage of Mochi's recipe (Mochiko) (#13190)",
+      "sha": "7f4a552647bf4de65d9ca376f7fa9c57e2ae5363",
+      "url": "https://github.com/marin-community/marin/commit/7f4a552647bf4de65d9ca376f7fa9c57e2ae5363",
+      "verification_reason": "valid",
+      "verified": true
+    },
+    {
+      "author": "atqamar",
+      "author_name": "Ahmad Qamar",
+      "authored_at": "2026-12-12T02:13:55Z",
+      "committed_at": "2026-12-12T02:13:55Z",
+      "message": "[rl] Bind Snowball and Mochi presets to task-set locks (#13041)\n\nThe Snowball and Mochi presets take their training and held-out task sets from the checked-in locks, and the lock command is the one place that builds a training selection or EvalLite.\n\nA preset and the checkout need to agree on one version of each task set. A `NAME@VERSION` string copied into each preset file can differ from the set the checkout defines, and nothing reports the difference.\n\n## What a user sees\n\n- A preset names its sets with `task_set_ref(\"snowball-100k\")`. To change a preset's tasks, edit the definition, run `lock NAME`, and commit both files. The diff of the two files is the change. Until the lock is rewritten, the preset modules refuse to load and name the command to run.\n- `snowball-100k` and `eval-lite` have definitions and full locks at their published version `2026.11.25.1`. Preset runs read the same stored sets as on main.\n- `snowball-100k-agentic` is locked at `2026.12.09.2728948`. It holds the same 105,608 tasks as `2026.11.19.2` and excludes the current EvalLite, which lets the agentic presets accept `--tasks snowball-100k-agentic`.\n- `--tasks` accepts only a training set that has a checked-in lock. `--tasks NAME@VERSION` runs that version and prints the locked version when the two differ.\n- `lock NAME` also builds definitions of kind `eval_lite`.\n- `lock NAME --adopt VERSION` locks a set that already exists in storage. It checks that the stored recipe matches the definition and that the set's files exist, and it builds nothing.\n- Every lock of a stored set records `content_sha256`, the hash of the rows of the set's published manifest, sorted by task id: each task's id, stored digest, membership state and strata. `lock` writes it for a build and for an adoption. A launch stops with \"NAME@VERSION in storage differs from its lock\" when the stored set does not hash to it, and the repository test fails for a lock without it. `lock NAME --adopt VERSION` adds it to an existing lock with no rebuild. The lock holds a hash and not the task list, which is about 10 MB of JSON for 100,000 tasks; the list itself is `task_manifest.parquet` beside the data.\n- The curation driver runs curation and embedding. `lock` builds selections and EvalLite.\n- `task_curation/recipes/` is gone. The definitions in `task_sets/` hold the same fields.\n- Every selection definition uses the `heldout` panel of `snowball-100k`, or records that set's `full_validation.parquet` at its locked version in `exclusions`, the two forms the launcher accepts. Recipe JSON outside `task_sets/` and presets with hand-written versions fail the repository tests.\n\n`marin.rl.skyrl` has no TaskTrove data-source classes, which nothing on main used. The vendored SkyRL `tasktrove_parquet` source is unchanged.\n\n## Checked on storage\n\n`lock --adopt` wrote the `snowball-100k` and `eval-lite` locks from the stored sets, and a second lock of each is a no-op. Adoption refused a definition with one changed quota. `lock` built the agentic version, which shares no task with EvalLite, and `train-medium-agentic --tasks snowball-100k-agentic` plans on Snowball and Mochi. An EvalLite child built in a scratch root kept the 1,500-task pool and drew a new sample of 100. Adoption at the locked versions added the content hash to the four full locks (`eval-lite`, `snowball-100k`, `snowball-100k-agentic`, `snowball-2k`) and left every other lock field unchanged.\n\n## Known gaps\n\n- The stored `snowball-100k` recipe records no EvalLite exclusion. Its training rows share no task ID or digest with `eval-lite@2026.11.25.1`, measured on 2026-12-09, and the repository test lists this version pair as the one measured exception.\n- `content_sha256` covers the manifest's rows: each task's id, digest, membership state and strata. It does not hash the bytes of the task files; the trainer's manifest reader checks the task files against those rows when it loads a set. The manifest's digest column holds the migrated-model digest for held-out panel rows and the stored-text digest for training rows, which are equal for a freshly written row.\n- Adoption pins each source at its manifest hash at adoption time; a stored summary records no build-time hash to compare with. For the three locks here that pin sources, every pin equals the key recorded in the 2026.11.04 admitted corpus, which predates the builds.\n- `task_curation/recipes/big-mochi.json` (from #13157) stays in place as the one recipe outside `task_sets/`, listed by name in the repository test. #13199 moves it into `task_sets/` and removes the entry; the test fails when the file and the entry disagree. Until then the lock command does not build Big Mochi, and this change removes the curation driver's `--selection` route that built it.\n- `v2-mix-026` has a lock with a version and no definition. That version is absent from `rl-data/task-selection`, and the loop-judge presets fail on this default, as they do on main.\n\n## Completes #13040\n\n#13040 is on main, and this PR's diff is against main. It completes what #13040 leaves open: `eval-lite` gets its definition and a full lock in place of the version-only lock, and the Snowball and Mochi presets read their task sets from locks.\n\nPart of #13030",
+      "sha": "df46be6a2d744bdbfd7f5a59037d9269050366c8",
+      "url": "https://github.com/marin-community/marin/commit/df46be6a2d744bdbfd7f5a59037d9269050366c8",
+      "verification_reason": "valid",
+      "verified": true
+    },
+    {
+      "author": "ravwojdyla",
+      "author_name": "Rafal Wojdyla",
+      "authored_at": "2026-12-12T00:09:13Z",
+      "committed_at": "2026-12-12T00:09:13Z",
+      "message": "[shellbox] Let apt and pip run in prepared local images (#13205)\n\nA prepared OCI image on a Shellbox local machine should run package\nmanagers the way it does in a container runtime. Two defects stopped\nthat in the unprivileged bubblewrap sandbox. They showed up in agentic\nrollout probes for #13028 on `cw-us-east-02a` with\n`CONTAINER_PROFILE_USERNS`:\n\n- `apt-get update` failed with `setgroups ... Operation not permitted`\nand `seteuid 42 failed`. The sandbox user namespace maps only uid 0,\nguest commands run without capabilities, and APT drops privileges to\n`_apt` for downloads. CalibForge environment setup runs `apt-get`, so no\nCalibForge task could start.\n- `pip install` failed with `Temporary failure in name resolution`. A\nprepared image previously kept its own `/etc/resolv.conf`. Image builds\nusually leave that file empty, as a symlink into `/run`, or pointed at a\nresolver that the host cannot reach. Docker and Podman write the host\nresolver at start, but Shellbox wrote only `/etc/hosts`. The\ncurriculum_easy grader environment setup runs `pip`, so its tasks failed\nat start.\n\nWhen Shellbox starts a prepared image on a host that has\n`/etc/resolv.conf`, it now writes that file into the guest. If the image\nhas `/etc/apt/apt.conf.d`, Shellbox also writes `APT::Sandbox::User\n\"root\"` there, in `99shellbox-sandbox-user`, which sorts after the\nimage's own files, so its value wins. With these changes, CalibForge and\ncurriculum_easy tasks get past setup in the same Iris job. A CalibForge\ntask graded with reward 1.0.\n\nThe APT setting stays necessary for root guests without a user namespace\n(#12731): with all capabilities dropped, `setgroups` and `seteuid` still\nfail there. Shellbox writes the two files from inside the guest. A\nbubblewrap bind of the host resolver fails when the image file is a\ndangling symlink, and a write from the host could follow an image\nsymlink out of the rootfs.\n\nPart of #13028",
+      "sha": "c9c1b2344acd46b235baf733d7715254eef9cd44",
+      "url": "https://github.com/marin-community/marin/commit/c9c1b2344acd46b235baf733d7715254eef9cd44",
+      "verification_reason": "valid",
+      "verified": true
+    },
+    {
+      "author": "chrismc91",
+      "author_name": "chris",
+      "authored_at": "2026-12-12T00:08:51Z",
+      "committed_at": "2026-12-12T00:08:51Z",
+      "message": "[evals] Update mini_2026_11_30 to Muse judge and full-context agents (#13214)\n\nUpdates the mini evaluation config in\nexperiments/evaluation/configs/mini_2026_11_30/ in place to match the\nupcoming marin-2026-12-10 policy's judges and agent protocols while\nkeeping the 65,536-token chat reply cap so mini stays under three hours.\n\nWhat changed:\n- Switches the six former openai/gpt-oss-120b judged benchmarks\n(SimpleQA Verified, FACTS Grounding v2, IMO-AnswerBench, FrontierScience\nOlympiad and Research, and MultiChallenge) to OpenRouter\nmeta/muse-spark-open pinned to Fireworks at reasoning_effort: low. This\nintentionally overrides FrontierScience's default high judge effort (see\n#13186). IMO-ProofBench and PHYSICS-Verified stay on OpenRouter\nz-ai/glm-5.3-flash pinned to Together.\n- Switches all six agent benchmarks in agent.yaml (tb2, ds-1000,\not-tblite, swebench-multilingual, swebench-pro-hard, swebench-science)\nto protocol: full-context (full served context window, 32,768-token\nper-turn reply cap).\n- Updates README.md and config comments to reflect the new judges and\nagent protocols.\n\nDepends on #13088 (full-context agent protocols) and #13209 (judge\nreasoning_effort override). Opening as a draft with only the three mini\nconfig files so the diff stays clean; will rebase and mark ready for\nreview once both prerequisites merge.\n\nValidated stacked on #13088 and #13209: test_mini_2026_11_30.py passes,\npre-commit passes, and launch.sh batch --model qwen3.8-27b --dry-run\nresolves all 17 chat and 6 agent evaluations.",
+      "sha": "ce52127c6151a04de4e0621bf663917d3f65ed9a",
+      "url": "https://github.com/marin-community/marin/commit/ce52127c6151a04de4e0621bf663917d3f65ed9a",
+      "verification_reason": "valid",
+      "verified": true
+    }
+  ],
+  "source": "marin-community/marin",
+  "window": {
+    "end": "2026-12-13T00:00:00Z",
+    "start": "2026-12-12T00:00:00Z"
+  }
+}

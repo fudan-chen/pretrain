@@ -1,0 +1,230 @@
+{
+  "commit_count": 20,
+  "commits": [
+    {
+      "author": "chrismc91",
+      "author_name": "chris",
+      "authored_at": "2026-12-16T22:44:18Z",
+      "committed_at": "2026-12-16T22:44:18Z",
+      "message": "[shellbox] Retry offline Daytona starts off poisoned build runners (#13547)\n\nOffline Daytona sandboxes should recover when a runner leaves direct\negress open instead of failing every attempt for that task image.\nPreviously, a sandbox that still reported open egress after the\n60-second cutoff window failed startup immediately with no retry. In\novernight marin-2026-12-10 runs, this permanently blocked the same tasks\nacross every model on all three SWE-bench benchmarks (2 of 100 on\nswebench-multilingual, 2 of 51 on swebench-pro-hard, and 7 of 118 on\nswebench-science) because Daytona caches each declarative image on the\nrunner that built it and routes every identical retry back to the same\nbroken runner.\n\nWhen the final offline startup probe answers open, log the sandbox and\nrunner IDs, wait for the sandbox to be removed within the remaining\nstartup deadline, and retry up to two fresh sandboxes. For declarative\nbuilds, retries use a fresh per-attempt image build key so Daytona does\nnot reuse the cached build on that runner, leaving the normal cached\nfirst attempt unchanged. Inconclusive probes, deletion failures, and\npost-setup network cutoffs still fail closed without retrying.\n\nVerified live against Daytona on both persistently failing\nswebench-multilingual tasks (lombok-3371 on runner c4a26f74 and\nredis-9733 on runner 17dd6031): both discarded the open first attempt,\nlanded on healthy runners on retry 1, passed the closed egress check,\nand ran commands in 90 seconds total. Builds on #13386, which retries on\na fresh sandbox without breaking Daytona's declarative build-cache\npinning.",
+      "sha": "71f8cf60b8ff82c76f44f220afc9af446ac6f5f8",
+      "url": "https://github.com/marin-community/marin/commit/71f8cf60b8ff82c76f44f220afc9af446ac6f5f8",
+      "verification_reason": "valid",
+      "verified": true
+    },
+    {
+      "author": "atqamar",
+      "author_name": "Ahmad Qamar",
+      "authored_at": "2026-12-16T21:53:22Z",
+      "committed_at": "2026-12-16T21:53:22Z",
+      "message": "[rl] Name the speculative-decoding model a draft throughout (#12388)\n\nThe code names the small model that proposes tokens for speculative decoding a draft. \"Speculative decoding\" names the technique and its `generator.speculative_decoding` config block, and \"speculator\" appears only where it names the Speculators training library or its checkpoint format.\n\n| Name | Used for |\n| --- | --- |\n| draft | the proposing model: recipe sections, `marinskyrl.speculative_decoding` configs, the online draft trainer, `--draft` |\n| speculative decoding | the technique and its config: `generator.speculative_decoding`, `SpeculativeDecoding`, `num_speculative_tokens` |\n| Speculators | the external training library and its checkpoint format: the `speculators` package, `speculators_config`, `speculator_type` |\n\n\"Draft\" matches vLLM, which serves these models (`draft_tensor_parallel_size`, `method: \"draft_model\"`), SGLang (`--speculative-draft-model-path`), TensorRT-LLM (`max_draft_len`) and the speculative-sampling literature. It also matches most existing Marin names, and it does not tie the concept to one training library, since drafts can also come from other trainers or from MTP heads. Names that the Speculators library or its checkpoint files define keep their spelling because vLLM and the library read them.\n\nOnline draft training logs its W&B metrics under `online_draft/`, for example `online_draft/train_loss` and `online_draft/install_failures`. Recipe YAML keys, run configurations, checkpoint paths and `run_inputs.json` keep their names, because only Python code references the renamed classes.\n\nFollow-up to #12261.",
+      "sha": "c87f9c54fa2ad387bc7ecd8a671f8d330ed4b7b3",
+      "url": "https://github.com/marin-community/marin/commit/c87f9c54fa2ad387bc7ecd8a671f8d330ed4b7b3",
+      "verification_reason": "valid",
+      "verified": true
+    },
+    {
+      "author": "atqamar",
+      "author_name": "Ahmad Qamar",
+      "authored_at": "2026-12-16T21:44:34Z",
+      "committed_at": "2026-12-16T21:44:34Z",
+      "message": "[rl] Make speculative-decoding drafts a recorded --draft input (#12261)\n\nComparing decoding choices needs a launch to pick one of a preset's drafts or turn drafting off, with that choice in the run's identity. Speculative-decoding drafts are a named, recorded run input of the shared RL loop. Each model file describes its drafts as `Draft(name, target, model)` data: a name, the initial weights it was trained for, and its weights. A preset names a `default_draft` and may list `optional_drafts` that it serves only on request. `--draft NAME` serves the default or an optional draft and `--draft none` runs plain decoding. Snowball presets default to `dspark-dr-doom` and Mochi one-rack presets to `dspark-two-layer`; the Mochi `train-long-3rack` presets offer that draft as optional and decode plain by default, Big Mochi decodes plain, and the Mochi loop-judge arms default to `dspark-two-layer` for their initializer. Each preset's default launch configuration is unchanged.\n\n`--draft` is a recorded run input, like `--init` and `--sft`. A value that changes the served draft changes the run name's input hash, is stored in `run_inputs.json`, and appears in the Marina run label as `draft=NAME`. `rl_gate` rebuilds the candidate's configuration with it, so a `--draft none` candidate is compared against its preset's drafted controls and the report lists the `skyrl.generator.speculative_decoding` keys as configuration changes. Control runs reject any `--draft`. Presets that refuse `--set`, such as the data presets, reject `--draft` when it would change the served draft.\n\nEach draft records the initial weights it was trained for. A run serves a draft only when its initial weights have the same artifact identity; a requested draft for other weights is refused, and a default draft is left off for them. Colocated layouts serve no default draft and refuse a named one. Only drafts registered on the preset are served. While a draft is served, `--set` may change only `generator.speculative_decoding.num_speculative_tokens`; other `generator.speculative_decoding` settings are refused with a message pointing to `--draft`. A value that serves the same draft as no `--draft`, such as `--draft none` with initial weights the default draft was not trained for, records nothing, so equal launch configurations share one run identity and the recorded draft always names what the run served.\n\nBuilds on #11975 and #12239.",
+      "sha": "5213105ee11680e8aed53185e935c6b3b9bd3ae5",
+      "url": "https://github.com/marin-community/marin/commit/5213105ee11680e8aed53185e935c6b3b9bd3ae5",
+      "verification_reason": "valid",
+      "verified": true
+    },
+    {
+      "author": "karansag",
+      "author_name": "Karan Sagar",
+      "authored_at": "2026-12-16T20:16:55Z",
+      "committed_at": "2026-12-16T20:16:55Z",
+      "message": "[sft] Filter machine-generated spans from Snowball replay (#12783)\n\nPlan token-range removals for long-context replay documents. The filter\nreturns original token offsets, so callers keep the retained token IDs\nwithout re-tokenizing.\n\n- **Repository dumps** (`Repository: …` then `File: …` blocks): a file\nis removed when a strict majority of its 1,024-token excerpts classify\nas machine output. A dump with every file removed is removed whole.\n- **Standalone documents** are kept or removed whole, by the same rule\nas one file. No kept text is joined across a cut.\n- **Classifier:** `classify_replay_text` applies rules over\n`marin.datakit.low_value.chunk_features`, so the two filters share one\ndefinition of each signal. This also catches base64 wrapped at a fixed\nline width.\n- **Document markers:** the caller passes the tokenizer's BOS and EOS\ntokens to `ReplayTokenizer`. A marker that is not a special token of the\ntokenizer is an error.\n- The low-whitespace rule skips excerpts with non-Latin letters, to\nprotect prose in scripts that use few spaces.\n\n**Limits**\n\n- Nothing calls this module yet. Mochi SFT reads replay from the Harrier\nstore at launch, so a filtered replay store, new length statistics and a\nlauncher option are a separate change.\n- The 96.1% precision in #12673 was measured with the earlier rule set\non Snowball `sft-pipe-repro` caches. The cut-offs here are set on a\ndifferent check: under 1% of 1,024-token excerpts of this repository's\nPython, Markdown and Rust sources are flagged. Precision and recall on\nreplay junk are not measured for them, and the Harrier store is not\naudited.\n- The #12677 ablation tested replay filtering only inside the combined\nclean-r2 bundle, which showed no measurable gain or loss.\n\nPart of #12673",
+      "sha": "e518eb49f8709daafb98fa020c914b4f77bbec46",
+      "url": "https://github.com/marin-community/marin/commit/e518eb49f8709daafb98fa020c914b4f77bbec46",
+      "verification_reason": "valid",
+      "verified": true
+    },
+    {
+      "author": "karansag",
+      "author_name": "Karan Sagar",
+      "authored_at": "2026-12-16T20:11:14Z",
+      "committed_at": "2026-12-16T20:11:14Z",
+      "message": "[eval] Match upstream GenomeQA answer extraction (#13299)\n\nMatch upstream GenomeQA answer extraction. The scorer now ports\n`extract_final_option` from [ai4nucleome/GenomeQA@7ccc230e\n`run.py`](https://github.com/ai4nucleome/GenomeQA/blob/7ccc230e734fc11a365fd1963b593b5fd11e834d/run.py#L235-L293).\nThat is the commit our prompt is already pinned to (`PROMPT_URL` in\n`experiments/evaluation/benchmarks/genomeqa.py`).\n\nThe port follows upstream's steps in order:\n1. Keep the text inside `<answer>` tags, if any.\n2. Keep the text after the last `### Answer`.\n3. Take the first `Answer: X`, matched case-insensitively.\n4. Otherwise take the last standalone capital A-D.\n\nMain kept steps 2 and 3 but dropped the fallback. When there was no\n`Answer:` line, main accepted the section only if it was exactly one\nletter. So `B. Yes`, `**B. No**` and `B) Yes.` scored as unanswered on\nmain, while upstream reads them as B. Every item has options AB or ABCD,\nso upstream's A-D limit never applies.\n\nRescored on all 64,300 stored genomeqa replies: the 14 baseline mini\nruns, the 13 full-policy runs and 4 newer-model runs. This PR's\nextracted letter equals upstream's on every reply.\n\n| Extractor | Correct |\n|---|---|\n| upstream `extract_final_option` | 30,107 |\n| main | 29,673 |\n| this PR | 30,107 |\n\n435 verdicts go from fail to pass and 1 goes from pass to fail. The one\nis a k2 reply that writes `**Answer:**` and then `**C. …**`. The bold\nmarkers stop upstream's `Answer:\\s*([A-D])` from matching, so upstream\nfalls back to the last standalone letter: the `A` in a later\n\"poly(A)-like repeat\". Main strips the markers and reads C. By model,\ncorrect counts on main → this PR:\n\n| Runs | Model | main | this PR |\n|---|---|---|---|\n| mini (100 each) | k2-horizon-375b-a23b | 41 | 47 |\n| | glm-5.3-flash | 53 | 54 |\n| full-policy (5,200 each) | k2-horizon-375b-a23b | 1,924 | 2,312 |\n| | trinity-large-thinking | 1,309 | 1,316 |\n| | deepseek-v4.1-flash-1017 | 2,841 | 2,842 |\n| newer models (100 each) | qwen3-coder-30b-a3b-instruct | 15 | 43 |\n| | litecoder-terminal-30b-a3b-sft | 32 | 34 |\n| | glm-4.7-flash | 36 | 37 |\n\nEvery other model is unchanged. The audit is in\nhttps://github.com/marin-community/marin/issues/13183.",
+      "sha": "67d6d403b6c08bab449d5770f73f95db03110ff0",
+      "url": "https://github.com/marin-community/marin/commit/67d6d403b6c08bab449d5770f73f95db03110ff0",
+      "verification_reason": "valid",
+      "verified": true
+    },
+    {
+      "author": "karansag",
+      "author_name": "Karan Sagar",
+      "authored_at": "2026-12-16T20:09:57Z",
+      "committed_at": "2026-12-16T20:09:57Z",
+      "message": "[iris] Keep .env copies such as .env.bak out of git and job bundles (#13224)\n\nCopies of `.env`, such as `.env.bak` or `.env.local`, should stay out of\ngit and Iris job bundles, like `.env` itself. Previously, `.gitignore`,\n`.dockerignore` and the bundler's `ALWAYS_EXCLUDE` matched only the\nexact name `.env`. A `.env.bak` was treated as an ordinary untracked\nfile and shipped in job bundles.\n\n- `.gitignore` adds `.env.*`. The repository tracks no `.env.*` file.\n- `.dockerignore` excludes `**/.env` and `**/.env.*`, so nested copies\nare excluded too.\n- `ALWAYS_EXCLUDE` matches `.env` and `.env.<suffix>` at any depth. This\nalso covers workspaces without git and explicit `extra_includes`.\n\n`test_bundle.py` adds `.env.bak` and `src/.env.local` to the development\nfiles that must never be bundled. Without the regex change, both\nparametrizations of the test fail.",
+      "sha": "75baec8429a1b7790655d891d5fcb8211dd10edd",
+      "url": "https://github.com/marin-community/marin/commit/75baec8429a1b7790655d891d5fcb8211dd10edd",
+      "verification_reason": "valid",
+      "verified": true
+    },
+    {
+      "author": "karansag",
+      "author_name": "Karan Sagar",
+      "authored_at": "2026-12-16T20:07:04Z",
+      "committed_at": "2026-12-16T20:07:04Z",
+      "message": "[evals] Keep backend diagnostics in a stored attempt failure (#13227)\n\nWhen a machine provider fails, the stored attempt failure now keeps the\ndiagnostics the backend attached. Before this change, a Daytona failure\nin grading was archived as only `MachineOperationFailed` with the\ndiagnostic \"Machine provider operation failed\", and the job log carried\nno more detail. So an infra error could not be explained after the run.\n\n`_failure_record`, which builds `Rollout.failure` for an interrupted\nattempt, replaced the diagnostics the backend had already attached to\nthe exception (`MachineOperationFailed.failure`), such as the Daytona\nSDK call that failed and the provider's rate-limit headers. The record\nnow starts from the producer's diagnostics and keeps `error` and `notes`\nas before.\n\nThe Daytona backend's diagnostics now include the provider's error code\nwhen it looks like a machine-readable identifier. The failure record\ncarries the HTTP status in its top-level field. Diagnostics omit the\nprovider message because it can contain credential-bearing URLs.\n\nExample: a Snowball v0.1 swebench-science eval lost its whole score\nbecause grading of one item failed at Daytona on all 5 retries. The\nfirst failure came after 57 s of grading, the rest after about 4 s. The\narchive shows only the generic message, so the cause is still unknown.",
+      "sha": "d3417f0be4d9f16b2a935ed22997e63e143db182",
+      "url": "https://github.com/marin-community/marin/commit/d3417f0be4d9f16b2a935ed22997e63e143db182",
+      "verification_reason": "valid",
+      "verified": true
+    },
+    {
+      "author": "karansag",
+      "author_name": "Karan Sagar",
+      "authored_at": "2026-12-16T18:55:18Z",
+      "committed_at": "2026-12-16T18:55:18Z",
+      "message": "[evals] Retry Pi attempts whose model request the host rejected (#13185)\n\nAn attempt that ends because the host failed Pi's model request should\nbe retried, not scored. Previously, once Pi had completed one model\nturn, the harness graded whatever work was in the sandbox, even when the\nhost itself had failed the last request.\n\nThis was found in traces of four Mochi swebench-science runs from\n2026-12-07 to 2026-12-10. In 24 of 27 graded attempts Pi stopped in the\nmiddle of the task, and all 24 scored 0. In the job logs, the host\nrejected Pi's requests with `HTTP capability failed (RuntimeError)` just\nbefore `Pi failed in attempt ...; grading its work`. The likely sequence\nis that Pi gave up on a slow turn after five minutes and sent the\nrequest again while the first one was still running, which the recorder\nrefuses with \"A harness sends only one model request at a time\". #12752\nremoved that five-minute timeout, so this trigger should now be rare.\nThe grading rule behind it was still in place.\n\nThe model relay now records host failures of chat requests, as it\nalready did for `/tokenize`. When Pi then exits with an error, the\nattempt fails with the host's error and the evaluation retries it. The\nrecord keeps the latest failure, and a chat request that starts later\nand completes clears it. A Pi that recovers and fails later for another\nreason is therefore still graded. The same clearing now applies to\n`/tokenize` failures, which previously stayed on record for the rest of\nthe attempt.\n\nTwo cases stay graded, as before. This is a policy choice:\n\n- Only Pi reports a lost connection after a completed turn, and the host\nsaw no failed request. The model's own commands can break the sandbox\nnetwork, so a retry here would hide a model failure. A relay process\nthat dies is already visible to the host and already fails the attempt.\n- A reply runs past the HTTP service's 600-second limit and Pi gives up.\nOne graded swebench-science attempt ended this way, with `504 \"service\ntimed out\"`. A very long reply can be the model's fault, so this change\ndoes not turn it into a retry. The model-turn deadline does retry such\nreplies when it fires first, so the two limits still disagree.\n\nThe recorder now refuses an overlapping request with\n`OverlappingModelRequest` instead of a plain `RuntimeError`. That error\nclassifies itself as transient, and the evaluation counts it as a known\ninfrastructure failure. A pass whose first attempts all hit it is\ntherefore retried after the outage wait, instead of stopping the run on\nthe repeated-error guard, which is what the muonh run (8 of 8) would\nhave met. A test in `tests/evaluation/test_task_rollouts.py` runs 8\nepisodes whose first attempts all send overlapping requests, and checks\nthat the pass ends with 8 transient failures and that the next pass\ngrades all 8.\n\nThe Pi harness revision changes to `2026.12.10.1`, so new runs do not\nresume attempts scored under the old rule.",
+      "sha": "f052653e264876725c368c1aa59fe76d9bd4888b",
+      "url": "https://github.com/marin-community/marin/commit/f052653e264876725c368c1aa59fe76d9bd4888b",
+      "verification_reason": "valid",
+      "verified": true
+    },
+    {
+      "author": "yonromai",
+      "author_name": "Romain Yon",
+      "authored_at": "2026-12-16T18:21:30Z",
+      "committed_at": "2026-12-16T18:21:30Z",
+      "message": "[skyrl] Show when rollout workers queue with free machine slots (#13514)\n\nA worker runs a whole prompt group. Its responses can wait for a\ntraining machine permit while another worker has permits free. The\nunfinished response count combines waiting and running responses, so it\ncannot reveal this imbalance.\n\nThe trainer now reports how many machine permits are held or free and\nhow many responses are waiting for machine or task permits. The number\nof workers with a machine queue and the largest local queue show how\nconcentrated the wait is. The trainer withholds totals if any worker\nmisses the sample.\n\nEach archived attempt now records how long it waited for its machine and\ntask permits. This separates local waits from sandbox startup and\npreserves the timing of each retry.\n\n---------\n\nCo-authored-by: Romain Yon <1596570+yonromai@users.noreply.github.com>",
+      "sha": "e6582d544ae37bb5c9bea0eeb84557f4bfdc23f8",
+      "url": "https://github.com/marin-community/marin/commit/e6582d544ae37bb5c9bea0eeb84557f4bfdc23f8",
+      "verification_reason": "valid",
+      "verified": true
+    },
+    {
+      "author": "chrismc91",
+      "author_name": "chris",
+      "authored_at": "2026-12-16T18:15:58Z",
+      "committed_at": "2026-12-16T18:15:58Z",
+      "message": "[evals] Use served chat template during prompt selection (#13489)\n\nChat prompt-length preflight now renders conversations with a model's\nserving chat template override when one is configured, matching\nlikelihood evaluation and vLLM serving. Previously, preflight called the\ntokenizer's default chat template without passing the override.\n\nOn `k2-horizon-375b-a23b`, this crashed `multichallenge` before the\nfirst request even though the model catalog already overrides the chat\ntemplate to render historical assistant turns without a thinking field\nas empty think blocks. `k2-horizon-375b-a23b` is the only model in\n`experiments/evaluation/serve/models/` with a serving chat template\noverride, so every other baseline's behavior is unchanged. For any model\nthat sets a serving template override, recorded selection token counts\nand edge-of-window admission decisions now match the served prompt\nrather than the tokenizer's default template.",
+      "sha": "5247b219def6208458fc0ba29f95be906d2f63d5",
+      "url": "https://github.com/marin-community/marin/commit/5247b219def6208458fc0ba29f95be906d2f63d5",
+      "verification_reason": "valid",
+      "verified": true
+    },
+    {
+      "author": "chrismc91",
+      "author_name": "chris",
+      "authored_at": "2026-12-16T18:14:32Z",
+      "committed_at": "2026-12-16T18:14:32Z",
+      "message": "[evals] Accept any K2-Horizon think end tag in reasoning parser (#13491)\n\nAdds a workspace vLLM reasoning-parser plugin for `k2-horizon-375b-a23b`\nso thinking-off benchmarks stay at `low` reasoning effort without\nleaking reasoning into the final answer. Previously, vLLM 0.34.0's\nbuilt-in `k2_horizon` reasoning parser only ended reasoning on the\nclosing tag matching the requested effort (`</ifm|think_faster>` for\n`low`, `</ifm|think_fast>` for `medium`).\n\nOn `mrcr`, K2-Horizon closed 20 of 30 `low`-effort replies with\n`</ifm|think>` instead of `</ifm|think_faster>`\n(https://github.com/vllm-project/vllm/issues/62743), leaking the\nreasoning trace into the answer and dropping `mrcr` to 5.1% (stripping\n`</ifm|think>` recovers 40.6% on those same outputs). The plugin\nsubclasses vLLM's K2 parser to end reasoning and count reasoning tokens\non any of K2's three closing think tags (`</ifm|think>`,\n`</ifm|think_fast>`, `</ifm|think_faster>`) across both streaming and\nnon-streaming responses, and updates the K2 catalog YAML and model\ndocumentation to load it.",
+      "sha": "825a7a350e385ab7e5f74e4bce86a3a85711f65d",
+      "url": "https://github.com/marin-community/marin/commit/825a7a350e385ab7e5f74e4bce86a3a85711f65d",
+      "verification_reason": "valid",
+      "verified": true
+    },
+    {
+      "author": "chrismc91",
+      "author_name": "chris",
+      "authored_at": "2026-12-16T18:05:52Z",
+      "committed_at": "2026-12-16T18:05:52Z",
+      "message": "[evals] Fix Cohere tool-parser plugin import for vLLM 0.34.0 (#13541)\n\nFix the Cohere Command 4 tool-call parser plugin so\n`command-a-plus-05-2026-bf16` starts and serves unique tool-call IDs on\nupstream vLLM 0.34.0.\n\nAfter switching Command A+ to upstream vLLM 0.34.0 in #13513, vLLM\nfailed on startup because the plugin imported the tool-call ID helper\nfrom `vllm.entrypoints.chat_utils`, which moved to\n`vllm.renderers.chat_utils` in vLLM 0.34.0, preventing the custom parser\nfrom registering.\n\nThis updates the import path in\n`experiments/evaluation/serve/vllm_plugins/cohere_command4_unique_ids.py`\nand preserves the parser's tool strictness setting when wrapping vLLM's\nCohere parser.\n\nVerified live on `cw-us-east-08a` (`GB200x4`, upstream vLLM 0.34.0) with\na 1-item `marin-2026-12-10` smoke across `swebench-multilingual`\n(non-streaming, 67 unique minted tool-call IDs, 0 numeric collisions)\nand `swebench-science` (streaming, 94 unique minted tool-call IDs, 0\nnumeric collisions), plus `./infra/pre-commit.py --changed-files` and\n`--review`.",
+      "sha": "8d28f44bb611db5661f5a7769c69a76ba8b1650c",
+      "url": "https://github.com/marin-community/marin/commit/8d28f44bb611db5661f5a7769c69a76ba8b1650c",
+      "verification_reason": "valid",
+      "verified": true
+    },
+    {
+      "author": "chrismc91",
+      "author_name": "chris",
+      "authored_at": "2026-12-16T18:05:43Z",
+      "committed_at": "2026-12-16T18:05:43Z",
+      "message": "[evals] Mount policy subcommand under experiments.evaluation.cli (#13523)\n\nMove the eval policy CLI commands under `uv run python -m\nexperiments.evaluation.cli policy ...` and share the OpenBao\n`--secret-ref` and Iris job-tracking flags between ad-hoc and policy\nlaunches.\n\nPreviously, policy runs lived under a separate\n`experiments.evaluation.policy.cli` entry point, so transport flags\nadded to the main evaluation launcher drifted out of sync. In\nparticular, policy launches could not accept `--secret-ref` after\nplaintext Iris secrets were gated behind an opt-in, and lacked\n`--tracking-category` / `--tracking-gh-issue`.\n\nThis renames `experiments/evaluation/policy/cli.py` to `commands.py` (so\ninvocations of the old entry point fail loudly instead of silently\nexiting), mounts it as the `policy` subcommand group on\n`experiments.evaluation.cli`, wires `--secret-ref` and `--tracking-*`\nthrough policy planning, and updates the repo docs, skill instructions,\nand tests.\n\nVerified with `experiments/evaluation/policy/tests/` and\n`experiments/evaluation/test_launch.py` (137 passed), CLI help checks,\nand `./infra/pre-commit.py --changed-files` / `--review`. Curated\nworker-side OpenBao secret resolution is handled in a separate PR.",
+      "sha": "9b4487c5aeaf84dd929bbe560ec8c66064b29d5c",
+      "url": "https://github.com/marin-community/marin/commit/9b4487c5aeaf84dd929bbe560ec8c66064b29d5c",
+      "verification_reason": "valid",
+      "verified": true
+    },
+    {
+      "author": "atqamar",
+      "author_name": "Ahmad Qamar",
+      "authored_at": "2026-12-16T17:55:55Z",
+      "committed_at": "2026-12-16T17:55:55Z",
+      "message": "[rl] Reconcile nightly controls and chart resumed runs (#12370)\n\nNightly reconciliation refills available control slots and retries publication of terminal attempts. It persists coordinator IDs and output paths to avoid duplicate submissions while jobs are active. Confirmed preemptions and deleted pods leave slots available for refill. Other workload failures appear in the reconciliation result.\n\nRL Progress opens with preset progress and selects Big Mochi when that preset has records. Main controls show one-line preset summaries and nightly state. The preset page aligns result, speed, compute, and measured inference idle by run order or date. Version marks show effective settings differences.\n\nThe run page plots checkpoint scores alongside mean raw reward and seconds per update to relate evaluation changes to training across resumed attempts. Each ancestor contributes through the checkpoint its child resumed from. The score line marks evaluation protocol changes. The latest and best complete scores use the same protocol. Mini-lite and Full mini labels follow the recorded benchmark rosters. The benchmark table shows selected-step scores, coverage, and truncation, with links to saved EvalDash records. The attempt table supports comparison and shows step ranges, recorded update timing, and reserved H100-equivalent hours. It estimates elapsed reservation when the active attempt's allocation and start time are available.\n\nThe preset menu lists the registered Snowball and Mochi presets that have recorded runs. With the Step axis, each selected run is its own line, and a legend names the run, start date, step range, status, and segment count. The default selection is the three newest runs, and the selection is kept in the page link.\n\nEvery RL run started by the launcher runs a Hublot sidecar in its Iris task. The sidecar serves that run's saved rollouts. Once the sidecar endpoint is registered, the attempt record stores its address and the tracker shows a Live Hublot link while the run is active. Each attempt also links to the Marina Hublot app and its Rollouts view. The publisher, the tracker and EvalDash share one unversioned tracker address.\n\nThe run page renders pooled checkpoint scores and training signals before loading the benchmark details. The attempt drawer links gate evidence, recorded settings, native telemetry, and grader reports. The comparison view shows matching measurements and effective settings differences.\n\nGated Snowball and Mochi presets run with checkpointing and export disabled. Trainer evaluation uses the model's native generation settings. Manual controls accept `--priority`, and `--tracking-gh-issue` records the issue on the coordinator and published attempt. The SkyRL teardown watchdog gives tracker closure and timing writes a fresh deadline.",
+      "sha": "2a37051ff1c18b0713d26fd19a0d98da56318d05",
+      "url": "https://github.com/marin-community/marin/commit/2a37051ff1c18b0713d26fd19a0d98da56318d05",
+      "verification_reason": "valid",
+      "verified": true
+    },
+    {
+      "author": "ravwojdyla",
+      "author_name": "Rafal Wojdyla",
+      "authored_at": "2026-12-16T16:53:31Z",
+      "committed_at": "2026-12-16T16:53:31Z",
+      "message": "[iris] Restore OpenBao access on cw-us-east-02a (#13522)\n\nIris tasks on `cw-us-east-02a` fetch secrets through\n`https://openbao.oa.dev` before startup. Requests timed out because the\nDNS allowlist did not admit the local Traefik pods behind that address.\nPermit TCP 8443 on those pods. Traefik still applies its HTTPS route\nfilters.\n\nThe spoke previously kept the S3 key that the hub issued before the job\nentered the queue. Give the spoke controller access to the internal\nOpenBao service on TCP 8200 so it can issue and renew task keys. Task\npods still lack direct access.\n\n### Before\n\n```mermaid\nflowchart TD\n    T[\"Task pod<br/>--secret-ref\"] --> L[\"openbao.oa.dev<br/>HTTPS on 443\"]\n    L --> D[\"Cilium blocks<br/>Traefik on 8443\"]\n    D --> F[\"Request times out<br/>Task cannot start\"]\n\n    C[\"Spoke controller<br/>S3 credentials\"] --> P[\"Policy blocks<br/>OpenBao:8200\"]\n    P --> B[\"No local broker<br/>Hub key only\"]\n    B --> K[\"Key can expire<br/>in the queue\"]\n\n    classDef blocked fill:#ffebe9,stroke:#cf222e,color:#82071e\n    class D,P blocked\n```\n\n### After deployment\n\n```mermaid\nflowchart TD\n    T[\"Task pod<br/>--secret-ref\"] --> L[\"openbao.oa.dev<br/>HTTPS on 443\"]\n    L --> R[\"Cilium permits<br/>Traefik on 8443\"]\n    R --> S[\"Task starts with<br/>OpenBao secret\"]\n\n    C[\"Spoke controller<br/>S3 credentials\"] --> B[\"Policy permits<br/>OpenBao:8200\"]\n    B --> W[\"Broker uses OIDC<br/>with CoreWeave\"]\n    W --> K[\"New 12-hour key<br/>Renewal available\"]\n\n    classDef allowed fill:#dafbe1,stroke:#1a7f37,color:#116329\n    class R,B allowed\n```\n\n### Deployment order\n\nApply the controller ingress rule before you activate the broker. The\nlive policy differs from Pulumi, so preserve unrelated peers. The live\npod test and deployment are still pending.\n\nFixes #13520\nPart of #13468",
+      "sha": "423a2283c4875de65f689b83166c63b095ff086d",
+      "url": "https://github.com/marin-community/marin/commit/423a2283c4875de65f689b83166c63b095ff086d",
+      "verification_reason": "valid",
+      "verified": true
+    },
+    {
+      "author": "karansag",
+      "author_name": "Karan Sagar",
+      "authored_at": "2026-12-16T01:29:30Z",
+      "committed_at": "2026-12-16T01:29:30Z",
+      "message": "[grug] Allow a separate MuonH rate for scanned hero expert banks (#13118)\n\nAdd `expert_bank_lr_multiplier` to the hero EP MuonH optimizer. It\nscales the scheduled MuonH rate for the routed expert banks\n(`expert_mlp.w_gate`, `w_up`, `w_down`), in both the scanned 4-D and the\npipeline 3-D layouts, and leaves every other leaf at the trunk rate. The\nMochi SFT preset in https://github.com/marin-community/marin/pull/13117\nneeds it to set the banks to 10x.\n\n- **Optimizer:** `GrugMoeMuonHConfig.expert_bank_lr_multiplier` defaults\nto `1.0`.\n- At `1.0` the optimizer passes no separate bank rate, so the compiled\nstep does not change.\n- The field is omitted from fingerprints at `1.0`, so existing recipe\nhashes do not change.\n- A multiplier other than `1.0` with `bank_optimizer=adam` raises an\nerror, because the banks would not take a MuonH step.\n- **SFT wiring:** `MochiSFT` and `build_sft_run` take the same field and\npass it to the optimizer.\n- **Tests:** `test_optimizer.py` checks, for both expert normalizations,\nthat a multiplier changes only the routed banks (scanned and pipeline).\nThe banks must match a run with the whole rate multiplied, and the\nmomentum state must stay the same. Other 4-D leaves keep the trunk step.\n\nPart of #12610",
+      "sha": "1bacdbe639db7eb961adae6ec5f7e9ec34ec6653",
+      "url": "https://github.com/marin-community/marin/commit/1bacdbe639db7eb961adae6ec5f7e9ec34ec6653",
+      "verification_reason": "valid",
+      "verified": true
+    },
+    {
+      "author": "karansag",
+      "author_name": "Karan Sagar",
+      "authored_at": "2026-12-16T00:59:13Z",
+      "committed_at": "2026-12-16T00:59:13Z",
+      "message": "[sft] Add the store contamination scan for rebuilt SFT stores (#13160)\n\nThe decontamination pass removes contaminated SFT conversations by\n(store, shard, row) position from a drop list. Previously the scan that\nwrote that list existed only beside its report in object storage. A\nrebuilt store holds different rows at the listed positions, so the 12/08\nmanifest could not be decontaminated: 19 of its 199 stores were rebuilt,\nand 10 of them hold 14,336 of the 21,885 listed rows.\n\nAdd the #12820 scan to the repository as `scan_sft_stores.py`, with its\nmatching rule unchanged. A row matches an eval record when it holds at\nleast 10% of the record's 13-word case-folded n-grams, after template\nn-grams are removed. The new `drop-list` step keeps a match when the row\nshares a run of 20 or more words with 12 or more distinct words, or 80%\nof the record with 6 or more distinct words. Run on the earlier scan's\nraw pairs, it reproduces the 26,204 pairs of the existing list. With\n`--rebuilt-since <manifest>`, the scan covers only stores whose\n`cache_path` changed, keeps the earlier rows for the other stores, and\nstops if a rebuilt store is missing.\n\nThe scan of the 19 rebuilt stores ran on CoreWeave US-EAST-02A:\n4,301,402 conversations (55.7B tokens) in about 22 minutes on 128\nworkers.\n\n| Rows to drop | Earlier list | New list |\n|---|---:|---:|\n| 19 rebuilt stores | 14,336 | 14,187 |\n| 29 unchanged stores | 7,341 | 7,341 |\n| 199-store manifest | | 21,528 in 39 stores |\n\nMost of the change is in `competitive_coding_cpp` (5,809 to 5,700) and\n`competitive_coding_python` (5,964 to 5,939). The decontamination pass\nthen copied 39 stores without their drop rows and kept 160. Each copied\nshard holds its source rows minus its drop rows. The manifest packs\n826,984 sequences (830,662 before) and loads with `load_sft_stores`.\n\n- Drop list:\n`s3://marin-us-east-02a/marin/analysis/contam_report/sft_1005_update_2026_12_08/drop_list.parquet`\n([Filer](https://filer.marina.oa.dev/#s3%3A%2F%2Fmarin-us-east-02a%2Fmarin%2Fanalysis%2Fcontam_report%2Fsft_1005_update_2026_12_08%2Fdrop_list.parquet))\n- Manifest:\n`s3://marin-us-east-02a/marin/grug_sft/stores/1005-update-2026.12.10-decontaminated-candidate.json`\n([Filer](https://filer.marina.oa.dev/#s3%3A%2F%2Fmarin-us-east-02a%2Fmarin%2Fgrug_sft%2Fstores%2F1005-update-2026.12.10-decontaminated-candidate.json))\n\nPart of #12820",
+      "sha": "9007b253aa3d69f8d6b1bfbc0cf2b91edea04c2a",
+      "url": "https://github.com/marin-community/marin/commit/9007b253aa3d69f8d6b1bfbc0cf2b91edea04c2a",
+      "verification_reason": "valid",
+      "verified": true
+    },
+    {
+      "author": "chrismc91",
+      "author_name": "chris",
+      "authored_at": "2026-12-16T00:53:11Z",
+      "committed_at": "2026-12-16T00:53:11Z",
+      "message": "[evals] Serve Command A+ on upstream vLLM 0.34.0 (#13513)\n\nSwitches `command-a-plus-05-2026-bf16` from Marin's vLLM fork to\nupstream vLLM `0.34.0`, matching the other GB200 baselines that need\nFlashInfer SM100 kernels (`beam`, `glm-5.3-flash`, `k2-horizon`,\n`mistral-large-4`, and `inkling`).\n\nOn GB200 (`cw-us-east-08a`), serving Command A+ on the Marin fork failed\nevery startup because FlashInfer's SM100 BF16 MoE kernel tried to\ndownload `batched_gemm` cubins at runtime from `edge.urm.nvidia.com` and\nhit DNS resolution errors (`NameResolutionError`). Upstream vLLM\nlaunches pre-install the `flashinfer-cubin` wheel into the node cache\nbefore vLLM starts, avoiding runtime cubin downloads.",
+      "sha": "1d8ce25ecbf2353a208cbc5c8d797d0a6366a7d1",
+      "url": "https://github.com/marin-community/marin/commit/1d8ce25ecbf2353a208cbc5c8d797d0a6366a7d1",
+      "verification_reason": "valid",
+      "verified": true
+    },
+    {
+      "author": "chrismc91",
+      "author_name": "chris",
+      "authored_at": "2026-12-16T00:53:06Z",
+      "committed_at": "2026-12-16T00:53:06Z",
+      "message": "[evals] Run SWE-bench Multilingual on mini-swe-agent in marin-2026-12-10 (#13518)\n\nSwitches `swebench-multilingual` in the `marin-2026-12-10` evaluation\npolicy from `terminus-2` to `mini-swe-agent` (full served context\nwindow, 32,768-token per-turn reply cap), aligning it with\n`swebench-pro-hard` and external SWE-bench Multilingual reporting.\n\n`configs/mini_2026_11_30/` and `rl_mini` stay on `full-context`\n(`terminus-2`) so frozen mini baselines and in-flight RL runs are\nunchanged. The new `mini-swe-agent-full-context` protocol reuses the\nexisting offline-agent and separate-verifier Harbor packages for\n`swebench-multilingual` and `swebench-multilingual-100` without\ninstalling `tmux` in the task containers.\n\nExisting `swebench-multilingual` baseline runs from `marin-2026-12-10`\nwill no longer satisfy this policy and will be rerun under\n`mini-swe-agent`, which also triggers fresh declarative image builds for\nthe 100 tasks without the `tmux` layer; scores are not directly\ncomparable to earlier Terminus 2 runs.",
+      "sha": "e3eb6822025afcd2fe1d646b18c1be36b93626fb",
+      "url": "https://github.com/marin-community/marin/commit/e3eb6822025afcd2fe1d646b18c1be36b93626fb",
+      "verification_reason": "valid",
+      "verified": true
+    },
+    {
+      "author": "asartran",
+      "author_name": "Amy Sartran",
+      "authored_at": "2026-12-16T00:12:54Z",
+      "committed_at": "2026-12-16T00:12:54Z",
+      "message": "[task_curation] Drop nine Polaris tasks with wrong or broken answers from Big Mochi (#13509)\n\nDrops nine Polaris tasks from both Big Mochi task sets because their\ngrader scores a correct answer 0. Five have a wrong reference answer,\nand four have broken text: no single answer, no answer as written, a\nleftover instruction, or a contradiction.\n\n## Problem\n\nRav reviewed rollouts of Big Mochi (30 Polaris rows per round, GLM-5.3)\nand found false negatives where the model's answer was right. He checked\neach reference by computation or a short proof. Round 21 is on #13234\nand round 24 is on this PR. These tasks are in the current Big Mochi\nselections:\n\n| Round | Source row | Task id | Problem |\n|---|---|---|---|\n| 21 | `polaris-data-53K.jsonl:6772` | `polaris-53k-e24acbc51bb1…` | The\nsmallest such n is 2⁵·5⁵ = 100000; the reference is 3200000. |\n| 21 | `polaris-data-53K.jsonl:32070` | `polaris-53k-b3bbe85b7180…` | A\nsum of k odd numbers has k's parity, so 1949 rules out 44; the reference\nis 44. |\n| 21 | `polaris-data-53K.jsonl:3414` | `polaris-53k-3a48a99e8ae9…` | The\nreference 24 answers the \"at most half\" version; the text says \"at least\nhalf\", which gives 33. |\n| 21 | `polaris-data-53K.jsonl:8033` | `polaris-53k-35ebc1c8040f…` | The\ntext does not fix the area ratio. Random valid nonagons give anything\nfrom 2.2 to 23.9, and the reference is 48. |\n| 21 | `polaris-data-53K.jsonl:24978` | `polaris-53k-0e3915fcd9c7…` |\nWith x > 2 the function is unbounded, so there is no answer; the\nintended text is x < 2. |\n| 24 | `polaris-data-53K.jsonl:29621` | `polaris-53k-51da4d0fc245…` | N\n= 2⁷·5⁶·19·53, so the fifth-largest divisor is N/8 = 251,750,000; the\nreference is N/16. |\n| 24 | `polaris-data-53K.jsonl:47920` | `polaris-53k-92180bd078f2…` |\nThe task asks for an example of five numbers; the reference `2` is the\nproblem number. |\n| 24 | `polaris-data-53K.jsonl:38918` | `polaris-53k-ad465f621f7e…` |\nThe text ends by asking for an English translation, so the model\ntranslates instead of answering. |\n| 24 | `polaris-data-53K.jsonl:12476` | `polaris-53k-0bb6213b0855…` |\nThe reference 5/2 needs 5a + 2b = 0, which makes the \"quadratic\"\nequation linear. |\n\nRound 21 also listed three proof tasks with short-answer references\n(rows 31629, 28339 and 9524). Polaris drop list 2026.12.14.13213646 from\n#13479 already drops them.\n\n## Fix\n\n- **New builder script.**\n`experiments/post_training/task_curation/scripts/big_mochi_polaris_drops.py`\nis new. It holds the nine tasks with their source rows, reasons and\nreview links, and builds a new drop-list version from a base version. It\nchecks each task's source row against the Polaris release, skips tasks\nthe base already drops, and refuses to overwrite an existing version.\nEarlier drop lists were built by scripts kept only in S3. This one is in\nthe repository, and the manifest it writes records its path and commit.\n- **New drop list.**\n`s3://marin-us-east-02a/marin/rl-data/inputs/big-mochi-drops-polaris-v3/2026.12.15.2/drops.parquet`\n([Filer](https://filer.marina.oa.dev/#s3%3A%2F%2Fmarin-us-east-02a%2Fmarin%2Frl-data%2Finputs%2Fbig-mochi-drops-polaris-v3%2F2026.12.15.2%2Fdrops.parquet))\nis main's 2026.12.14.13213646 plus the nine tasks, 2,695 rows in all.\nEarlier versions are unchanged.\n- **Task sets.** `big-mochi` and `big-mochi-pilot` read the new version.\nThe full set's Polaris limit goes from 45,372 to 45,363.\n- **New locks.** `big-mochi@2026.12.15.2459309` (76,038 training tasks,\nnine fewer than main) and `big-mochi-pilot@2026.12.15.2673537` (2,000).\n\nSome flagged rows are not dropped. Round 21 found an interval answer\ntyped as a list (`polaris-data-53K.jsonl:2878`), which needs a grader\nand type fix instead of a drop. Round 24 had two zeros caused by the\ngrader, not the task. In one, the parser can't read the box; #13516\nfixes that. In the other, the box holds two equal forms of the answer.\n\n## Validation\n\n- The builder ran on CoreWeave after a dry run (Iris job\n`/dev/polaris-drops-r24-write`).\n- Both lock commands also ran on CoreWeave\n(`/dev/big-mochi-lock-polaris-r24-main5` and\n`/dev/big-mochi-pilot-lock-polaris-r24-main5`). The full set has exactly\nnine fewer training tasks than main's lock.\n- The selection and runner-model tests pass with the new locks.\n\n---------\n\nCo-authored-by: Amy Sartran <users.noreply.github.com>",
+      "sha": "68bea1e01fc11ec22803798222e58c7c2b6f3291",
+      "url": "https://github.com/marin-community/marin/commit/68bea1e01fc11ec22803798222e58c7c2b6f3291",
+      "verification_reason": "valid",
+      "verified": true
+    }
+  ],
+  "source": "marin-community/marin",
+  "window": {
+    "end": "2026-12-17T00:00:00Z",
+    "start": "2026-12-16T00:00:00Z"
+  }
+}

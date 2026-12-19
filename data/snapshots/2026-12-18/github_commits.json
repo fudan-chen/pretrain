@@ -1,0 +1,373 @@
+{
+  "commit_count": 33,
+  "commits": [
+    {
+      "author": "muchanem",
+      "author_name": "Mark Muchane",
+      "authored_at": "2026-12-18T21:18:31Z",
+      "committed_at": "2026-12-18T21:18:31Z",
+      "message": "[infra] Pin postgres-pgvector:16 image digest for cw-us-east-02a (#13674)\n\n## Summary\n- Digest-pin `marin-postgres:postgresImage` in\n`infra/postgres/Pulumi.cw-us-east-02a.yaml` to\n`ghcr.io/marin-community/postgres-pgvector:16@sha256:fcb5b1e587fe7badc99b7ac134fc0801bd2ce9457ba1f213fda9eaff2ae1f070`.\n- Update the inline comment to record the source build (`Ops - Docker\nImages` run `50383878543`, from #13671).\n\n## Verification\n- Verified published digest in [`Ops - Docker Images` run\n`50383878543`](https://github.com/marin-community/marin/actions/runs/50383878543)\n(job `postgres-pgvector-image`, `155443649536`) matches\n`sha256:fcb5b1e587fe7badc99b7ac134fc0801bd2ce9457ba1f213fda9eaff2ae1f070`.\n- Verified GHCR OCI manifest\n(`application/vnd.oci.image.manifest.v1+json`) for tag `16` and digest\n`sha256:fcb5b1e587fe7badc99b7ac134fc0801bd2ce9457ba1f213fda9eaff2ae1f070`:\n`docker-content-digest` and computed SHA-256 match, config\n`sha256:5e412e199b5adb4c57715ebd6b87fc7e601861adf66e3b7860212c26f2ec3a6f`\nreports `os=linux`, `architecture=amd64`.\n- `uv run --frozen --package marin-iac --group test --extra deploy\npytest infra/postgres/tests/ -v` — 6 passed.\n- `uv run ./infra/pre-commit.py\ninfra/postgres/Pulumi.cw-us-east-02a.yaml` — OK.",
+      "sha": "90c6c75da5c3e9c8047e90fd4e9b19353302da14",
+      "url": "https://github.com/marin-community/marin/commit/90c6c75da5c3e9c8047e90fd4e9b19353302da14",
+      "verification_reason": "valid",
+      "verified": true
+    },
+    {
+      "author": "ravwojdyla",
+      "author_name": "Rafal Wojdyla",
+      "authored_at": "2026-12-18T21:09:05Z",
+      "committed_at": "2026-12-18T21:09:05Z",
+      "message": "[openbao] Grant operator access to one additional account (#13675)\n\nOpenBao limits administrative access to accounts on the operator\nallowlist.\nAdd one account so the operator can use OIDC to manage secrets and\naccess\npolicies on `cw-us-east-02a`.",
+      "sha": "97b2e5d937fd5b683265c511fba31f1e1040ffbc",
+      "url": "https://github.com/marin-community/marin/commit/97b2e5d937fd5b683265c511fba31f1e1040ffbc",
+      "verification_reason": "valid",
+      "verified": true
+    },
+    {
+      "author": "karansag",
+      "author_name": "Karan Sagar",
+      "authored_at": "2026-12-18T21:02:12Z",
+      "committed_at": "2026-12-18T21:02:12Z",
+      "message": "[inference] Stage MoE expert weights on host when loading on TPU (#12836)\n\nNote: just moves the pin for\nhttps://github.com/marin-community/tpu-inference/pull/41 and adds the\nenv variable\n\nLoading a bf16 MoE model should place each expert shard straight on the\ndevice that owns it. Previously, tpu-inference put each whole\nunquantized expert tensor on one device. On multi-host Ray, it then\npulled every slice back to host before placing it. Snowball v0.1 on a\nv4-32 (TP=16) spent 515–572 s per host loading weights.\n\nThe tpu-inference pin now includes [host-local staging for unquantized\nMoE](https://github.com/marin-community/tpu-inference/pull/41), and\nMarin's vLLM environment now sets\n`UNQUANTIZED_MOE_STAGE_WEIGHTS_ON_HOST=1` by default. The fork gives the\nunquantized path its own flag because the existing\n`MOE_STAGE_WEIGHTS_ON_HOST` also turns on fp8 staging, which this change\ndoes not fix. Each host builds the expert weights from a zero-copy host\nview on its own devices. It processes them there and places its final\nshards without any cross-host step. Weight load drops to 286–328 s per\nhost. Greedy outputs on 5 prompts match the live Snowball v0.1 serve\nexactly (logprob diff 0).\n\nThe staging must stay host-local. Hosts process MoE layers in the order\ntheir own streaming load finishes them, and that order differs across\nhosts. A first version that staged at the global expert sharding loaded\nin about 205 s but mixed weights between layers on different hosts. Its\ngreedy outputs changed (0/5 identical). The fork PR has the\nreproduction.\n\nThe pin is the fork PR's head commit, which sits on the current fork\n`main`. This PR should merge only after the fork PR lands and the pin\nmoves to its merge commit; otherwise a later fork refresh from `main`\nwould drop the patch. The fp8 MoE path stages at the global expert\nsharding. It may have the same ordering hazard on multi-host Ray, but\nthat is untested, so Marin leaves fp8 staging off.\n\nPart of https://github.com/marin-community/marin/issues/12227\n\n---------\n\nCo-authored-by: loom-oa-dev[bot] <298838646+loom-oa-dev[bot]@users.noreply.github.com>",
+      "sha": "e9c5528ae8dd9bc171aba2710d45d865345ac0cb",
+      "url": "https://github.com/marin-community/marin/commit/e9c5528ae8dd9bc171aba2710d45d865345ac0cb",
+      "verification_reason": "valid",
+      "verified": true
+    },
+    {
+      "author": "hrl20",
+      "author_name": "Louisa H",
+      "authored_at": "2026-12-18T20:39:42Z",
+      "committed_at": "2026-12-18T20:39:42Z",
+      "message": "[infra] Allowlist upstream snakeoil key in postgres image scan (#13671)\n\nThe postgres-pgvector-image job in Ops - Docker Images should pass\nrigging.image_scan and publish\nghcr.io/marin-community/postgres-pgvector:16. Previously, run\n50374524297 failed Trivy secret scanning on\netc/ssl/private/ssl-cert-snakeoil.key inside the upstream\nghcr.io/cloudnative-pg/postgresql:16-minimal-bookworm base layer.\nBecause rigging.image_scan extracts and scans each OCI layer tarball\nindividually and exposed no allowlist flag on its CLI, deleting the file\nin a child Dockerfile layer could not clear the base layer finding.\n\nAdd a repeatable --allow-path option to rigging.image_scan that applies\nto layer scans while keeping image-config scanning strict. Pass\n^etc/ssl/private/ssl-cert-snakeoil\\.key$ for postgres-pgvector-image in\n.github/workflows/ops-docker-images.yaml, and remove the snakeoil key\nand certificate from the final filesystem in infra/postgres/Dockerfile.\nMarin's CloudNativePG cluster uses OpenBao PKI mTLS certificates and\nnever uses the Debian snakeoil key.",
+      "sha": "799dc637abde2f5dfc56f99bd4f2bb158175a7e4",
+      "url": "https://github.com/marin-community/marin/commit/799dc637abde2f5dfc56f99bd4f2bb158175a7e4",
+      "verification_reason": "valid",
+      "verified": true
+    },
+    {
+      "author": "penfever",
+      "author_name": "Ben Feuer",
+      "authored_at": "2026-12-18T20:22:03Z",
+      "committed_at": "2026-12-18T20:22:03Z",
+      "message": "Declare answer formats for task-curation converters (#12749)\n\nDeclare answer formats that agree with each converter's task text.\n\nPreviously, converters hardcoded `answer_format=PlainText()`, so the\nruntime appended \"Give your answer as plain text.\" beside task text that\nalready demanded `\\boxed{}`, a JSON/YAML/TOML/XML/CSV schema, an\noption-letter marker, or another stated format.\n\nEach repaired converter now declares the format its task text and grader\nexpect:\n- Nemotron Ultra `math_cot`, `math_tir`, and `abstention` declare\n`Boxed()`; `stem_mcqa`, `stem_mcqa_cot_rima_new`, and `nvarc` declare\n`StatedFormat()` (recipe version 12).\n- SkyRL `math` (`hendrycks_math` / `math_tir`) declares `Boxed()`\n(recipe version 3).\n- ARC and Cascade-2 MOPD declare `StatedFormat()`.\n- TaskTrove `knowledge-openqa` and `science-openqa` declare\n`StatedFormat()` (recipe version 7), `structured_outputs` declares\n`StatedFormat()` (recipe version 3), and `harbor_export` accepts\n`StatedFormat` for text tasks.\n\nThis PR remains a draft until #13283 merges; the 14 core answer-format\nfiles shared with #13283 will drop out of this diff when `main` is\nmerged after #13283 lands.\n\nPart of #12707\nPart of #12694\n\n---------\n\nCo-authored-by: penfeuer <penfeuer@users.noreply.github.com>",
+      "sha": "fb5910e8838b57ebf4494a90654082f969041407",
+      "url": "https://github.com/marin-community/marin/commit/fb5910e8838b57ebf4494a90654082f969041407",
+      "verification_reason": "valid",
+      "verified": true
+    },
+    {
+      "author": "muchanem",
+      "author_name": "Mark Muchane",
+      "authored_at": "2026-12-18T19:44:21Z",
+      "committed_at": "2026-12-18T19:44:21Z",
+      "message": "[infra] Add GHCR image CI for postgres-pgvector (#13666)\n\n## Summary\n\nAdds automated GHCR build, secret-scan, and push CI for\n`ghcr.io/marin-community/postgres-pgvector` (following up on #13025 and\n#13071) so the image is built natively on `ubuntu-latest`\n(`linux/amd64`) using `GITHUB_TOKEN` (`packages: write`) without\nrequiring a personal classic PAT.\n\n### Changes\n- **`.github/workflows/ops-docker-images.yaml`**:\n  - Added `infra/postgres/Dockerfile` to `on.push.paths`.\n- Added `postgres-pgvector-image` job (`runs-on: ubuntu-latest`,\n`permissions: {contents: read, packages: write}`, `linux/amd64`,\n`--provenance=false`, OCI layout export -> `uv run --frozen --package\nmarin-rigging python -m rigging.image_scan`, then push with tags `16`,\n`16-<YYYYMMDD>`, `16-<short-sha>`).\n- Verifies `containerimage.digest` and emits the pinned\n`ghcr.io/marin-community/postgres-pgvector:16@sha256:...` ref to job\noutputs and `$GITHUB_STEP_SUMMARY`.\n- **`infra/postgres/README.md`**: Documented the CI job alongside the\nmanual build command.\n- **`infra/postgres/tests/test_postgres.py`**: Added a contract test\nverifying the `ops-docker-images.yaml` trigger path, job permissions,\n`rigging.image_scan` gate, and published tags.\n\n### Next Step\nOnce merged to `main`, `Ops - Docker Images` will automatically trigger\nand publish `ghcr.io/marin-community/postgres-pgvector:16@sha256:...`,\nwhich can then be pinned into\n`infra/postgres/Pulumi.cw-us-east-02a.yaml`.\n\n### Verification\n- `uv run --frozen --package marin-iac --group test --extra deploy\npytest infra/postgres/tests/ -v` (6 passed)\n- `cd infra/grafana && uv run --frozen pytest tests/test_provisioning.py\n-k test_image_build_starts_for_each_file_that_the_image_copies -v` (1\npassed)\n- `./infra/pre-commit.py --changed-files` (OK)\n- `uv run --frozen --package marin-core --group dev pyrefly check\ninfra/postgres/` (0 errors)",
+      "sha": "14438030ec6fb22f278d9ab03997069e0f8598ea",
+      "url": "https://github.com/marin-community/marin/commit/14438030ec6fb22f278d9ab03997069e0f8598ea",
+      "verification_reason": "valid",
+      "verified": true
+    },
+    {
+      "author": "penfever",
+      "author_name": "Ben Feuer",
+      "authored_at": "2026-12-18T19:20:32Z",
+      "committed_at": "2026-12-18T19:20:32Z",
+      "message": "Declare answer formats with an admission check (#13283)\n\nEvery converter declared `PlainText()`, so the runtime appended \"Give\nyour answer as plain text.\"\nas a second user turn beside task text that already demanded `\\boxed{}`,\na JSON object, a\ndecorated option-letter marker, a fenced code block, or a list. The\nmodel received two\ncontradictory instructions while each grader read only the source's\nformat, which biased reward\nagainst rows whose questions state a format.\n\nAnswer formats are now declared rather than assumed. `StatedFormat`\nmarks a task whose own text\nowns the answer contract: no instruction is appended and the grader\nreads the whole final\nmessage. `answer_task` and `math_answer_task` take an `answer_format`,\nand `blend_task` and\n`contract_task` forward one, so a converter declares `StatedFormat` or\n`Boxed` instead of taking\nthe plain-text default. `StatedFormat` keeps its own name, rather than\nan alias for\n`PlainText(instruction=\"\")`, because the check and the converters branch\non \"the source owns the\ncontract\" and a named type keeps that branch reviewable.\n\nA new `answer_contract` check runs on every conversation-answer task in\n`verify_task` and fails a\ntask whose declared format contradicts a demand in its own text. The\npatterns are\nprecision-first: a false demand ejects a good row at admission, while a\nmissed demand leaves a\nrepairable row for the source's next recipe revision. The scan reads the\nsystem prompt and the\nfinal user turn, where the runtime appends its instruction.\n\nThe verification-stage revision stays at \"5\". A stage bump re-verifies\nevery admitted source\nbefore its converter declares the format the check wants, and the rows\nit rejects would drop out\nof the next build. The declaration instead travels in the converter's\nown `version`, which is\npart of the same identity, so the check reaches a source as that\nsource's rows are rebuilt.\n\nPart 2 (benfeuer/answer-format-converters, opened when this merges)\ncarries the converter\ndeclarations this API serves: POLARIS-53K re-entry, nemotron-ultra\nmath_cot/math_tir/abstention\n`Boxed`, stem_mcqa and nvarc `StatedFormat`, and the hendrycks/math_tir\n`Boxed` declarations. The\n`answer_format` parameters have no in-repo caller until it lands.\n\nThis is part 1 of the answer-format work split from #12749, which stays\nopen for the rest of its\nscope.\n\n---------\n\nCo-authored-by: penfeuer <penfeuer@users.noreply.github.com>",
+      "sha": "857afac12178c6bb600ec2d8bd8fb09318781f87",
+      "url": "https://github.com/marin-community/marin/commit/857afac12178c6bb600ec2d8bd8fb09318781f87",
+      "verification_reason": "valid",
+      "verified": true
+    },
+    {
+      "author": "flufcloud",
+      "author_name": "siddhu",
+      "authored_at": "2026-12-18T19:17:59Z",
+      "committed_at": "2026-12-18T19:17:59Z",
+      "message": "[verifyit] Send label judge fields as JSON on request (#11977)\n\nSend model completions as json to the judge through verifyit.\n\nLabel judges gain a `prompt_format` setting. The default, `template`,\nformats `prompt_template` as before. With `json` and no\n`prompt_template`, the judge's user message is one JSON object holding\nthe question, reference, and candidate.\n\nA templated prompt pastes the candidate verbatim, so a candidate\ncontaining the template's delimiter, such as a closing code fence, can\nend its field early and make the rest of its text read as judge\ninstructions. JSON encoding keeps the candidate inside its string. The\nsetting applies only to the labels rubric, and `system_prompt` is still\nformatted as a template.\n\nThe NuminaMath-LEAN auto-informalization judge in #11526 uses this.",
+      "sha": "53c8eac7c318010518cf81130b88d0ae9580e483",
+      "url": "https://github.com/marin-community/marin/commit/53c8eac7c318010518cf81130b88d0ae9580e483",
+      "verification_reason": "valid",
+      "verified": true
+    },
+    {
+      "author": "mcwitt",
+      "author_name": "Matt Wittmann",
+      "authored_at": "2026-12-18T18:55:35Z",
+      "committed_at": "2026-12-18T18:55:35Z",
+      "message": "[task-curation] Size Lean grader disk for Daytona controls (#12381)\n\nLean kernel replay controls request 20 GiB of disk and 8 GiB of memory\non Daytona. The grader image unpacks to about 15 GB. This covers\nProofNet-Verified, NuminaMath-LEAN, Goedel-Prover-V3 and the Lean\nevaluation recipes that use the same controls.\n\n`Controls.storage_mb` supplies a default disk size for image-backed task\nand grader machines. An explicit environment size takes precedence.\nDaytona includes the disk size in the snapshot name. Sources that leave\nthe control setting unset keep their existing snapshot names and control\ncache keys.\n\nUse `--image-backend daytona` with the Shellbox Daytona extra and\n`DAYTONA_API_KEY` available where the controls run. This change covers\ncuration only. The new sizing has been checked against the offline\nDaytona request, without launching a live sandbox.\n\nPart of #10842\n\n---------\n\nCo-authored-by: loom <claude-max-1@openathena.ai>",
+      "sha": "36ffa0badc62b4eebe851ddf0d0af550e0cc5f6e",
+      "url": "https://github.com/marin-community/marin/commit/36ffa0badc62b4eebe851ddf0d0af550e0cc5f6e",
+      "verification_reason": "valid",
+      "verified": true
+    },
+    {
+      "author": "yonromai",
+      "author_name": "Romain Yon",
+      "authored_at": "2026-12-18T18:52:17Z",
+      "committed_at": "2026-12-18T18:52:17Z",
+      "message": "[skyrl] Anchor last-256 diagnostics to the full response (#11092)\n\nThe last 256 response positions include masked tool output. Only model\ntokens in that window contribute to the log-ratio metrics. Previously,\nSkyRL located the window by counting tokens with loss, so a long tool\ncall could pull the opening model turn into the final window.\n\nBoth the grouped mismatch and aggregate log-ratio diagnostics now use\neach row’s unpadded response length. In a CPU regression with 100 model\ntokens, 1,000 masked tool tokens and 100 more model tokens, the final\nwindow now counts 100 model tokens instead of 200. With absolute\nlog-ratios of 1 and 3 on the two turns, both means changed from 2 to 3.\nThe unmasked 200-token control still counts all 200 tokens.\n\n[Compare the five changed files against main at\n23173fb119](https://github.com/marin-community/marin/compare/23173fb11957548fcc3e6bf265294d5162a41bbc...7c625c756182558159e43bd10aafe10522639264).\n\n---------\n\nCo-authored-by: Romain Yon <1596570+yonromai@users.noreply.github.com>",
+      "sha": "7b60d667ea69b7a9cf0254db3a8c67d3907e0a63",
+      "url": "https://github.com/marin-community/marin/commit/7b60d667ea69b7a9cf0254db3a8c67d3907e0a63",
+      "verification_reason": "valid",
+      "verified": true
+    },
+    {
+      "author": "karansag",
+      "author_name": "Karan Sagar",
+      "authored_at": "2026-12-18T18:27:40Z",
+      "committed_at": "2026-12-18T18:27:40Z",
+      "message": "[iris] Grant collaborator unlimited Batch access (#13663)\n\nMove the approved collaborator from Scavenger to a dedicated Batch tier\nin the Marin cluster configuration. A zero budget limit allows unlimited\nBatch scheduling under the existing policy.",
+      "sha": "763af69b13dd395bb95ad55f5305e7b9e3efd716",
+      "url": "https://github.com/marin-community/marin/commit/763af69b13dd395bb95ad55f5305e7b9e3efd716",
+      "verification_reason": "valid",
+      "verified": true
+    },
+    {
+      "author": "gonzalobenegas",
+      "author_name": "Gonzalo Benegas",
+      "authored_at": "2026-12-18T17:24:05Z",
+      "committed_at": "2026-12-18T17:24:05Z",
+      "message": "[task-curation] Request an option letter on every GenomeQA task (#13604)\n\nOn three of 30 GenomeQA tasks, GLM-5.3 selected the correct option but earned zero. One reply copied `A. Neither` from the choices. VerifyIt accepts a bare letter or a labeled letter such as `ANSWER: A`.\n\nFineDNA omits the answer label on 2,291 tasks and asks for a label without specifying a letter on 36 more. Recipe v7 uses one TaskCompendium submission instruction to request `ANSWER: <letter>` on all 13,947 tasks. This keeps the original messages, subtask labels, 85 holdouts and shared grader intact.\n\nOn the same 30 questions, VerifyIt extracted a letter from all 27 nonempty replies, up from 20 of 27. Three attempts hit the token limit in each run.\n\nPart of #12601",
+      "sha": "e9a77008ec41e063adb5aac9df354639d1e8802e",
+      "url": "https://github.com/marin-community/marin/commit/e9a77008ec41e063adb5aac9df354639d1e8802e",
+      "verification_reason": "valid",
+      "verified": true
+    },
+    {
+      "author": "ravwojdyla",
+      "author_name": "Rafal Wojdyla",
+      "authored_at": "2026-12-18T17:17:54Z",
+      "committed_at": "2026-12-18T17:17:54Z",
+      "message": "[control-plane] Set enableGrafanaCutover to true on cw-us-east-02a (#13574)\n\n`grafana.oa.dev` serves the CoreWeave Grafana. Its DNS record is a\nproxied CNAME to `control-plane.208261-marin-gpu.coreweave.app`. An\noperator set this record in the Cloudflare dashboard on 2026-12-17, as\nstep 2 of the first exposure in `infra/grafana/README.md`.\n\n`infra/control-plane` has this record (`dns-cname-grafana`) behind\n`enableGrafanaCutover`. Before this change the flag was `false`, thus\nthe code did not agree with the live record.\n\nSet the flag to `true` on `cw-us-east-02a`. The record is already in the\nstack state: `pulumi import` added it with deletion protection, and no\n`pulumi up` occurred. A preview of `dns-cname-grafana` from this branch\nshows no change. Until this change merges, a `pulumi up` from `main`\nplans a delete of the record, and the protection stops it.\n\nThe `Marin Grafana` Access application is not in the stack state yet.\nAlso remove the notes that say Grafana is turned down.",
+      "sha": "2111a6a8addd0f836dde675654b8bf581b82f710",
+      "url": "https://github.com/marin-community/marin/commit/2111a6a8addd0f836dde675654b8bf581b82f710",
+      "verification_reason": "valid",
+      "verified": true
+    },
+    {
+      "author": "yonromai",
+      "author_name": "Romain Yon",
+      "authored_at": "2026-12-18T14:35:48Z",
+      "committed_at": "2026-12-18T14:35:48Z",
+      "message": "[hublot] Replay rollout buffers and keep the run open across panes (#13510)\n\nRollout history showed which attempts finished. The new Buffer pane\nshows which groups were ready when the trainer asked for a batch.\nPick a step to compare each family's quota with the groups available\nwhen the wait began, just before the trainer took the batch and just\nafter. Replay uses the SkyRL snapshots from #13511. Counts remain\nunknown for runs that lack snapshots.\n\nSwitching panes used to reload the run and discard the chart view.\nThe compact header keeps the run name and pane links on one row on\nwide screens. Each tab keeps one run in memory for up to an hour,\nincluding the chart range, replay position and last rollout page.\nHidden panes stop polling. Reopening the run or reloading the tab\nclears the cache.\n\n---------\n\nCo-authored-by: Romain Yon <1596570+yonromai@users.noreply.github.com>",
+      "sha": "23173fb11957548fcc3e6bf265294d5162a41bbc",
+      "url": "https://github.com/marin-community/marin/commit/23173fb11957548fcc3e6bf265294d5162a41bbc",
+      "verification_reason": "valid",
+      "verified": true
+    },
+    {
+      "author": "penfever",
+      "author_name": "Ben Feuer",
+      "authored_at": "2026-12-18T14:31:08Z",
+      "committed_at": "2026-12-18T14:31:08Z",
+      "message": "[curation] Remove the one-shot tasktrove and calibforge release drivers (#13292)\n\nThe TaskTrove and CalibForge releases they drove are published; their\ndatasets\nare consumed through the packed-task sources in\n`marinskyrl.task_sources` and\n`vendor/skyrl/infra/rl_data`. The two drivers were reachable only from\ntheir\nown tests and from the README's Harbor-export run command, which\ndescribed a\npass that has already run, per the verifier-caller audit proposal\n(`experiments/active/verifier-callers-audit/PROPOSAL.md`, tasktrove\nrows).\n\nDelete `tasktrove/export.py` and `calibforge_release.py` with their\ntests, and\ndrop the CLI test from `test_harbor.py` while keeping its\n`harbor_export`\nlibrary coverage. The advisory review then flagged\n`harbor_export.export_harbor`\nas orphaned once the CLI left — `compare.py` reuses only the payload\nassembly —\nso the export driver, `VerifierPayloadIdentity` and the parquet/manifest\nplumbing are deleted too, leaving the record of the lowering behavior\nthat\nproduced the published packages. The README's Harbor compatibility view\nand\nthe write-pipeline layout example no longer name a removed entry point.\n\n---------\n\nCo-authored-by: penfeuer <penfeuer@users.noreply.github.com>",
+      "sha": "10c8acd8ea252df3400304fd27cee3f40b03282b",
+      "url": "https://github.com/marin-community/marin/commit/10c8acd8ea252df3400304fd27cee3f40b03282b",
+      "verification_reason": "valid",
+      "verified": true
+    },
+    {
+      "author": "penfever",
+      "author_name": "Ben Feuer",
+      "authored_at": "2026-12-18T14:30:15Z",
+      "committed_at": "2026-12-18T14:30:15Z",
+      "message": "[task_curation] Pin a base-only swesmith-verifier-repaired-v5 release (#13483)\n\nSolvers on this dataset could read the reference fix and the hidden\ntests from the task's own Git checkout. `main` pins\n`open-athena/swesmith-verifier-repaired-v5-0bfcd894-taskspec-20261124g@aab66e36`,\nand each of its 7,016 rows bootstraps `/testbed` by cloning the task\nbranch from a depth-two mirror, then pointing `origin` at the SWE-smith\nrepository. That branch's parent commit is the state before the bug, so\n`HEAD~1` held the fixed source and the test files the bug commit\ndeleted. On 15 sampled rows, all 15 exposed that parent commit, all 141\nfiles the tasks hide were readable from it, and `origin` was configured.\n\nThe entry now pins\n`open-athena/swesmith-verifier-repaired-v5-base-only-20261215-v1@ca34178e`\n(private, 7,016 rows, `tasks.parquet` SHA-256\n`bf5f062e61a0ad29199587c0e23ea54c27bb265d8fa0037c9409e1fa327b9f71`).\nEach row's bootstrap initializes an empty `/testbed` and fetches only\nthe pinned bug commit, one commit deep, so the parent, the deleted tests\nand the remote are gone; on the same 15 rows none of it was readable\nafterwards. Task IDs, graders and the row count are unchanged, and only\nthe bootstrap checkout inside `environment/long-loop-swe/grading.py`\n(both of its copies) and each row's `task_sha256` differ. Grading those\n15 rows still scored 0 for an empty submission and 1 for the task's own\nbug-to-reference diff.\n\nSide effect: `/testbed` now starts on the task branch with one commit of\nhistory, so `git log`, `git describe` and ancestry-based version\ndetection see less than before. The bootstrap, instruction and grading\npaths do not read that history.\n\nThe one-time rebuild script is archived in\n[marin-logbooks](https://github.com/marin-community/marin-logbooks/blob/bc823583fdfbae3bbad98868ed8898412797f582/logbooks/13065-git-history-leaks/swesmith_v5_rebuild.py),\nbecause `main` reads the published release and rewrites nothing. The\nparallel checkout guard proposed in #13482 was closed in favour of these\nper-source release repairs, so this PR adds none.\n\nPart of #13065.\n\n---------\n\nCo-authored-by: penfeuer <penfeuer@users.noreply.github.com>",
+      "sha": "056977a8b8fbd73a47720c82d101dc3c7291d4bc",
+      "url": "https://github.com/marin-community/marin/commit/056977a8b8fbd73a47720c82d101dc3c7291d4bc",
+      "verification_reason": "valid",
+      "verified": true
+    },
+    {
+      "author": "penfever",
+      "author_name": "Ben Feuer",
+      "authored_at": "2026-12-18T14:30:00Z",
+      "committed_at": "2026-12-18T14:30:00Z",
+      "message": "[task_curation] Pin a base-only GAIR OpenSWE openswe_oss release (#13484)\n\nSolvers on this dataset could read the fix for their own task from the\nimage's Git checkout. `main` pins\n`open-athena/tasktrove-gair-openswe-oss-qc-drop-20261207-v1@3fcf1875`,\nand each of its 36,715 rows builds `environment/repository/Dockerfile`\nwith `git clone <upstream> repo && git -C repo checkout <base>`, so\n`/testbed/.git` kept every merged commit after the base, including the\nfix, together with the `origin` remote. That reproduced on 14 of the 15\nsampled rows, all 14 exposed between 31 and 15,705 commits past the base\nplus a configured remote, and on 13 of them the merge commit that fixes\nthe task and its files were readable. The fifteenth row names\n`IBM/simulai`, which no longer exists on GitHub, so it could not be\nreproduced before or after the repair.\n\nThe entry now pins\n`open-athena/tasktrove-gair-openswe-oss-base-only-20261215-v1@f63e3037`\n(private, 36,715 rows, `tasks.parquet` SHA-256\n`d488ca24d5545056b79586228e320a7663e61b0c9b37ae32c81c781a66a5d5ab`). The\nrepository stage initializes an empty repository and fetches only the\nbase commit and its ancestry, with no remote; on the same 14 rows\nnothing past the base was readable afterwards. The checkout lands on the\nsame commit, so the tree the evaluator grades is unchanged, and every\nother task file (the native environment, evaluator, grader and base\nimages) is byte-identical to the release this replaces. Only\n`environment/repository/Dockerfile` and each row's `task_sha256` differ.\n\nThe repaired rows were then graded in their own compose stacks. On 10 of\nthe 15 sampled rows the reference fix scored 1.0, and no untouched\nworkspace scored anything (one produced 0.0, the rest produced no score\nbecause the native driver refuses an empty prediction; none passed). The\nother 5 rows are limits of the check, not of the repair: this release\nships no gold patch, so each reference fix was rebuilt from the task's\nupstream pull request, and on 2 rows that reconstruction scored 0, on 1\nit did not apply to the base tree, on 1 no merge commit matched the pull\nrequest number, and on 1 the upstream repository is gone.\n\nSide effect: none known. The repository stage fetches the base commit's\nancestry instead of the full upstream history, so it downloads less than\nbefore, and `git apply` of the task's test patch works on the detached\nbase checkout. The grader path is untouched.\n\nThe one-time rebuild script is archived in\n[marin-logbooks](https://github.com/marin-community/marin-logbooks/blob/bc823583fdfbae3bbad98868ed8898412797f582/logbooks/13065-git-history-leaks/openswe_oss_rebuild.py),\nbecause `main` reads the published release and rewrites nothing. The\nparallel checkout guard proposed in #13482 was closed in favour of these\nper-source release repairs, so this PR adds none.\n\nPart of #13065.\n\n---------\n\nCo-authored-by: penfeuer <penfeuer@users.noreply.github.com>",
+      "sha": "76d6aa8289c977001ba3c57fa695937ed15179d1",
+      "url": "https://github.com/marin-community/marin/commit/76d6aa8289c977001ba3c57fa695937ed15179d1",
+      "verification_reason": "valid",
+      "verified": true
+    },
+    {
+      "author": "penfever",
+      "author_name": "Ben Feuer",
+      "authored_at": "2026-12-18T14:29:25Z",
+      "committed_at": "2026-12-18T14:29:25Z",
+      "message": "[task-curation] Keep the LeetCode grader's answers out of submitted code's reach (#13583)\n\nSubmitted code runs in a child process of the LeetCode grader, and the\nshipped `/tests/config.json` was readable from that process. The file\nholds the source's test harness with its expected outputs, plus the\nreference completion. A submission that read the file and ran the\nreference scored 1 without solving the problem.\n\nThe grader now deletes the configuration as soon as it has read it,\nbefore any candidate code runs. It also starts the candidate in a fresh\ninterpreter that receives only the source preamble, the entry point and\nthe reply's code, so the child no longer inherits the grader's memory,\nwhich holds the same values. A configuration that cannot be removed\nstops grading as an infrastructure error instead of running with the\nanswers exposed.\n\nThe value encoding also changes: each object is one entry in a flat\ntable instead of one level of JSON nesting. A linked list longer than\n256 nodes was rejected while encoding the call's arguments, before the\ncandidate ran, so a correct solution scored 0. Node chains of any length\nnow encode and rebuild, and shared or cyclic nodes are encoded once. The\nlimits on container nesting, value count and text length still apply.\n\nBoth are findings from the review of #12616: [the readable\nreference](https://github.com/marin-community/marin/pull/12616#discussion_r4961736344)\nand [the encoding\ndepth](https://github.com/marin-community/marin/pull/12616#discussion_r4961736356).\nThe grader version moves to v6 because the shipped grader bytes change;\nno task set or lock changes.\n\nCo-authored-by: penfeuer <penfeuer@users.noreply.github.com>",
+      "sha": "5a22422f7c52d57ba1b0dbdf12d39690fb8b67c7",
+      "url": "https://github.com/marin-community/marin/commit/5a22422f7c52d57ba1b0dbdf12d39690fb8b67c7",
+      "verification_reason": "valid",
+      "verified": true
+    },
+    {
+      "author": "penfever",
+      "author_name": "Ben Feuer",
+      "authored_at": "2026-12-18T14:12:17Z",
+      "committed_at": "2026-12-18T14:12:17Z",
+      "message": "[evals] Raise judge max_completion_tokens to 32768 for olympiadbench and frontierscience-olympiad (#13609)\n\nRaises `JudgeSpec.max_completion_tokens` to `32768` for `olympiadbench`\n(previously `2048`) and `frontierscience-olympiad` (previously default\n`8192`, matching `frontierscience-research`), and bumps both corpus\nversions to `2026.12.17` so existing `2026.12.06` corpora and grading\nhashes remain immutable.\n\n### Motivation & Evidence\nIn 10/05 Snowball policy runs using OpenRouter\n`deepseek/deepseek-v4.1-flash-1017` (`reasoning_effort=low`), both\nbenchmarks failed with a single ungradable item across all 5 retry\npasses (`retry=0..4`, reusing the same saved candidate reply) because\nthe reasoning judge exhausted `max_completion_tokens` and returned\n`finish_reason=\"length\"` with an empty completion (`judge completion is\nincomplete`):\n- `frontierscience-olympiad` (`olympiad/test.jsonl:82`, `50,160`-token\ncandidate reply; 99/100 scored):\n`s3://marin-us-east-02a/marin/evals/policy-marin-2026-12-10-grug-67b-a2b-datakit-sft-262k-2026-10-05-frontierscience-olympiad-9988ce4fde540cd11e00f6a7fda8fe47-cd64efb0d3f4-a1/results`\n([Filer](https://filer.marina.oa.dev/#s3%3A%2F%2Fmarin-us-east-02a%2Fmarin%2Fevals%2Fpolicy-marin-2026-12-10-grug-67b-a2b-datakit-sft-262k-2026-10-05-frontierscience-olympiad-9988ce4fde540cd11e00f6a7fda8fe47-cd64efb0d3f4-a1%2Fresults))\n- `olympiadbench` (`olympiadbench.jsonl.jsonl:2`, trial `4`,\n`20,552`-token candidate reply; 299/300 scored):\n`s3://marin-us-east-02a/marin/evals/policy-marin-2026-11-20-trial-grug-67b-a2b-datakit-sft-262k-2026-10-05-olympiadbench-e739fb8d334f9e7e8ae397ddb0105aa9-2e48ad5d20b4-a1/results`\n([Filer](https://filer.marina.oa.dev/#s3%3A%2F%2Fmarin-us-east-02a%2Fmarin%2Fevals%2Fpolicy-marin-2026-11-20-trial-grug-67b-a2b-datakit-sft-262k-2026-10-05-olympiadbench-e739fb8d334f9e7e8ae397ddb0105aa9-2e48ad5d20b4-a1%2Fresults))\n\nRelated: #12726.\n\n### Changes\n- `lib/taskcompendium/src/taskcompendium/importers/evalchemy/math.py`:\nraise `convert_olympiad` judge `max_completion_tokens` from `2048` to\n`32768` (`OLYMPIAD_JUDGE_MAX_COMPLETION_TOKENS`).\n- `experiments/evaluation/benchmarks/math.py`: bump `OLYMPIAD_VERSION`\nto `\"2026.12.17\"`.\n-\n`lib/taskcompendium/src/taskcompendium/importers/evalchemy/frontierscience.py`:\nset `convert_olympiad` judge `max_completion_tokens` to `32768`\n(`JUDGE_MAX_COMPLETION_TOKENS`, shared with `convert_research`).\n- `experiments/evaluation/benchmarks/frontierscience.py`: bump\n`frontierscience-olympiad` version to `\"2026.12.17\"` while keeping\n`frontierscience-research` at `\"2026.12.06\"`.\n\n### Verification\n- `uv run pytest -o addopts=\"\"\nexperiments/evaluation/test_frontierscience_publication.py\nlib/taskcompendium/tests/test_judged_grader_requirements.py\nexperiments/evaluation/policy/tests/ -q`: 74 passed.\n- `./infra/pre-commit.py --changed-files` & `--review\n--calling-agent=claude`: passed (addressed `ml-magic-constant` finding).\n\n---------\n\nCo-authored-by: penfeuer <penfeuer@users.noreply.github.com>",
+      "sha": "17aa2eb98ff06e6da97e054379ac9c4436ffda0a",
+      "url": "https://github.com/marin-community/marin/commit/17aa2eb98ff06e6da97e054379ac9c4436ffda0a",
+      "verification_reason": "valid",
+      "verified": true
+    },
+    {
+      "author": "penfever",
+      "author_name": "Ben Feuer",
+      "authored_at": "2026-12-18T14:00:43Z",
+      "committed_at": "2026-12-18T14:00:43Z",
+      "message": "[task_curation] Add the Dolci Precise IF reply grader (#13245)\n\nAdd a reader and reply grader for the [pinned Dolci Precise IF\nsource](https://huggingface.co/datasets/allenai/Dolci-Think-SFT-Clean-v2/tree/b83abf4073b66569ba788ba25f4a092f9ad2a116).\nThe SFT export has no executable verifier. Carry over the MEDIUM\ncontract from the [retained task\nrelease](https://huggingface.co/datasets/open-athena/allenai-dolci-think-sft-clean-v2-precise-if-37ed6d9f-retained-20261125-b-dolci-v1/tree/3705ff47972eef44df33e4c160e7329b72af6021):\none checklist question requires the candidate to meet every explicit\nconstraint in the full original user request. Store generated SFT\nreplies only as verifier provenance; exclude them from solver context\nand judge requests.\n\nTogether returned model_not_available for the retained release's\nMiniMaxAI/MiniMax-M3-MXFP8 during qualification. Pin\nzai-org/GLM-5.3-Flash as a versioned substitute and record both\nidentities with each task. Use JudgeSamplingParams and\nStripReasoningBlocks to express the released sampling and candidate\nprocessing. Rubric, limits, parsing and error handling retain the\nreleased values.\n\nOffline HTTP tests compare the converted grader with the frozen retained\nJudgeSpec after replacing only its model. Serialized requests match;\nmalformed replies and provider errors leave the reward unset. An\nagreement study remains required before comparing scores with the\noriginal judge.\n\nThe affected suite reported 1,859 passed and eight failed. With implicit\nHugging Face credentials disabled, rerunning those eight checks on both\nthe untouched base and this branch produced the same four shell-tool\nfailures and four dataset-access passes.\n\n---------\n\nCo-authored-by: penfeuer <penfeuer@users.noreply.github.com>",
+      "sha": "40a71aa97767c664dce925480d8c59c6ec007cc7",
+      "url": "https://github.com/marin-community/marin/commit/40a71aa97767c664dce925480d8c59c6ec007cc7",
+      "verification_reason": "valid",
+      "verified": true
+    },
+    {
+      "author": "penfever",
+      "author_name": "Ben Feuer",
+      "authored_at": "2026-12-18T13:44:09Z",
+      "committed_at": "2026-12-18T13:44:09Z",
+      "message": "[verifyit] Read boxed and bold option letters in MCQ answers (#13529)\n\nPOLARIS-53K multiple-choice replies put the answer in a box around a\nbold letter,\nas in `The answer is \\boxed{\\textbf{(D)}}` or `\\boxed{\\textbf{(D)}~182}`\nwhere the\noption text follows the label. `McqExtraction.ANSWER_LINE` reads a\nstandalone letter\nor an `Answer: X` line and unwraps only `**`, backticks, brackets and\n`\\boxed{D}`\nstyle boxes, so it read no letter from those replies and scored 0 on a\ncorrect\nanswer.\n\n`McqExtraction.FINAL_CHOICE` now extracts one option letter from the\nfinal answer:\na boxed expression, an explicit answer claim, an earlier box, or a bare\nchoice, with\nmath delimiters,\n`\\textbf`/`\\text`/`\\mathbf`/`\\mathrm`/`\\mathit`/`\\mbox`, Markdown\nemphasis, parentheses and brackets unwrapped. It also accepts an\noption's exact\ntext, though a labeled-option answer such as `\\boxed{\\textbf{(D)}~182}`\nneeds\n`option_texts` to check the label against its text, and without them\nthat form reads\nas no answer. Extraction returns no letter, and the task scores 0, when\na reply has no\nanswer, states a second option letter beside a claim, a conjunction, or\nas the last\nword of the line, contradicts an option label with its text, names a\nletter outside\nthe option range, or only discusses options in prose.\n`SUPERGPQA_REFERENCE` keeps its behavior because it reproduces the\nSuperGPQA runner,\nwhich reads no letter from the same replies; #13537 tracks that gap.\n\nThe caller is a minted POLARIS release, not a converter change. `main`\nregisters the\nPOLARIS dataset as a prebuilt cohort in `datasets/campaign_releases.py`,\nso nothing\nstands between this mode and its rows: once this merges, a new release\nis minted\nwhose 563 multiple-choice rows select `final_choice`. Those rows cannot\nload before\n`main` knows the mode, because `McqSpec.extraction` validates against\nthis enum.\n\nPart of #12749\n\n---------\n\nCo-authored-by: penfeuer <penfeuer@users.noreply.github.com>",
+      "sha": "806918574d4ba9819820ff4847d0dff60abf4537",
+      "url": "https://github.com/marin-community/marin/commit/806918574d4ba9819820ff4847d0dff60abf4537",
+      "verification_reason": "valid",
+      "verified": true
+    },
+    {
+      "author": "dlwh",
+      "author_name": "David Hall",
+      "authored_at": "2026-12-18T08:09:43Z",
+      "committed_at": "2026-12-18T08:09:43Z",
+      "message": "[levanter] Make packed FA4 backward repeatable on Blackwell (#13407)\n\nMochi needs repeatable attention gradients to check checkpoint\ncontinuation. Grug callers can select `gpu_fa4_cute_sm100_deterministic`\nfor the native BF16 D128 GQA path. The default implementation stays\nunchanged.\n\nEach query tile has one dQ lock. Compute the order of its contributing\nkey tiles across both partial and full sparse lists and clear the dQ, dK\nand dV semaphores before each launch. The deterministic launcher loads\nFA4 b28 in its own namespace so static JAX shapes and short-halo\nscheduling leave other callers alone.\n\nThe [first GPU\ncheck](https://iris.oa.dev/#/job/%2Fdlwh%2Fmochi-deterministic-fa4-1214-01)\nfailed the bitwise comparison. A\n[diagnostic](https://iris.oa.dev/#/job/%2Fdlwh%2Fmochi-deterministic-fa4-1214-02)\nisolated the differences to the sign of zero on padded output rows. The\ndeterministic path now writes positive zero on those rows.\n\nThe [GB200\nrerun](https://iris.oa.dev/#/job/%2Fdlwh%2Fmochi-deterministic-fa4-1214-03)\npassed all nine cases at 8da6f61a0c. The tests change the packed\nsegments between calls, check outputs and gradients against reference\nattention and require bitwise agreement between repeats. CPU tests also\ncompare lock ranks with a token-level mask across context shards. The\naffected CPU suite passed 1,481 tests before the padding fix.\n\nThe deterministic backend uses the context-sharded keys and values\nintroduced in #13277 when the mask requests a packed halo. Otherwise it\nkeeps full keys and values. The new single-device test compares 256\noffset queries against 512 keys and checks bitwise repeats. The\nfour-device test covers both the bounded exchange and the full fallback.\nBoth new GPU cases await SM100 validation. The earlier GPU checks cover\none device. A fresh multi-rank replay of this revision is still open in\n#13398.\n\nResearch logbook:\nhttps://github.com/marin-community/marin-logbooks/issues/140\n\nPart of #13307",
+      "sha": "6ea17c2e248e202f72ffef8d30025f6fd1598ba4",
+      "url": "https://github.com/marin-community/marin/commit/6ea17c2e248e202f72ffef8d30025f6fd1598ba4",
+      "verification_reason": "valid",
+      "verified": true
+    },
+    {
+      "author": "ravwojdyla",
+      "author_name": "Rafal Wojdyla",
+      "authored_at": "2026-12-18T08:07:44Z",
+      "committed_at": "2026-12-18T08:07:44Z",
+      "message": "[openbao] Grant operator access to one additional account (#13617)\n\nOpenBao limits administrative access to accounts on the operator allowlist.\nAdd one account so the operator can use OIDC to manage secrets and access\npolicies on `cw-us-east-02a`.",
+      "sha": "bdc6cf0f039cc17125e9fffd479189b5ba5f7267",
+      "url": "https://github.com/marin-community/marin/commit/bdc6cf0f039cc17125e9fffd479189b5ba5f7267",
+      "verification_reason": "valid",
+      "verified": true
+    },
+    {
+      "author": "dlwh",
+      "author_name": "David Hall",
+      "authored_at": "2026-12-18T07:55:21Z",
+      "committed_at": "2026-12-18T07:55:21Z",
+      "message": "[mochi] Pack rollout targets on their predicting context ranks (#13401)\n\nA response can start on one host while its first predictor sits at the\nend of the previous host’s context shard. Pack the rollout masks, policy\nscores and expert routes on the rank that predicts each action. Keep\nfull token IDs available for labels across shard boundaries and preserve\ntool observations as masked context.\n\nThe SkyRL process has no JAX dependency, so it partitions whole\ndocuments in rollout order using NumPy. The learner checks route IDs\nagainst the model before narrowing them and takes the same document\norder as Levanter’s sequential packer.\n\nBuilds on #13368. The SkyRL training adapter and learner are in #13398.\n\nResearch logbook:\nhttps://github.com/marin-community/marin-logbooks/issues/140\n\nPart of #13309",
+      "sha": "cf8f05ad9f11ae818b55200c991eb6a1e6c3f828",
+      "url": "https://github.com/marin-community/marin/commit/cf8f05ad9f11ae818b55200c991eb6a1e6c3f828",
+      "verification_reason": "valid",
+      "verified": true
+    },
+    {
+      "author": "dlwh",
+      "author_name": "David Hall",
+      "authored_at": "2026-12-18T07:49:47Z",
+      "committed_at": "2026-12-18T07:49:47Z",
+      "message": "[levanter] Add an explicit-array Llama training option (#11029)\n\nAdd `model.type: llama_native` to Levanter's training and evaluation\nentry points. Native Llama uses the existing token loader, segmented\nnext-token loss, Hugging Face initialization, and tagged evaluation.\nFresh runs round the model vocabulary to the tensor-parallel size and\npreserve tokenizer IDs. A resume uses the architecture and complete\nvocabulary recorded in its checkpoint. [Native Llama\nreference](https://github.com/marin-community/marin/blob/codex/native-llama-explicit-opt-in/lib/levanter/docs/reference/Native-Llama.md)\n\nThe training path requires scanned layers and compatible batch, FSDP,\nand tensor-parallel placement. The entry point rejects context\nparallelism, quantization, adapters, HF export, and optional entropy and\nharness callbacks.\n\nThe matched TPU v4-16 comparison on\n[a6f70e1b](https://github.com/dlwh/marin/commit/a6f70e1b29d616ba93d80d011392fb544408be5a)\nran 1,024 updates per arm on a 6.61B BF16 model. Native took 5.43% less\nmean step time and ended 0.01429 lower in held-out NLL across the fixed\neight-block screen. Training-loss trajectory relative L2 was 0.01993\nagainst the original 0.001 threshold. This run supports the opt-in path.\nIt preceded the final upstream integration.\n\nThe four-H100 comparison on\n[e48ec2d31](https://github.com/marin-community/marin/commit/e48ec2d317b8e61c18608ccd4613197100dcd1ae)\nran 16,384 updates per arm with a 6.61B model, BF16 reference attention\nwith `upcast_attn=False`, DP2/TP2/FSDP2, and Native first. Mean\nsynchronized donated step time was 232.39 ms for Native and 237.83 ms\nfor Named, a 2.29% reduction after four warmup steps. With identical\ninitial weights and held-out NLL, final NLL was 5.015367 for Native and\n5.015569 for Named. Native was lower in five of eight held-out blocks.\nTraining-loss trajectory relative L2 was 0.01531 against the original\n0.001 threshold. These results cover one seed pair and a fixed screen of\n130,944 scored tokens. [Iris\njob](https://iris.oa.dev/#/job/%2Fdlwh%2Fnative-llama-h100-upstream-e48ec2d-159-160)\n\nOn v5e, default XLA settings produced 0.321% relative L2 forward error\nand about 0.5% relative L2 query-gradient error between the two Splash\npaths. Disabling excess precision in both test compilations gave exact\nforward and query-gradient equality. Upstream TPU CI passed with that\ntest-local setting. [v5e\ndiagnostic](https://iris.oa.dev/#/job/%2Fdlwh%2Fnative-llama-splash-v5e-e48ec2d-probe)\n·\n[CI](https://github.com/marin-community/marin/actions/runs/43544876774)\n\nStacked on #11791, which follows #11789 and #11788. Local HF export\nfollows in #11030. Paged prefill and decoding follow in #11790.\n\n---------\n\nCo-authored-by: loom <claude-max-1@openathena.ai>",
+      "sha": "581d9b2998f2a75801a3ebe9de5d6d1850c619d0",
+      "url": "https://github.com/marin-community/marin/commit/581d9b2998f2a75801a3ebe9de5d6d1850c619d0",
+      "verification_reason": "valid",
+      "verified": true
+    },
+    {
+      "author": "dlwh",
+      "author_name": "David Hall",
+      "authored_at": "2026-12-18T07:40:38Z",
+      "committed_at": "2026-12-18T07:40:38Z",
+      "message": "[levanter] Support explicit layouts in Trainer (#11791)\n\nTrainer previously derived model and batch placement from Haliax axis\nmappings. Models that place their own parameters can now train on an\nexplicit JAX mesh. The layout specifies batch sharding for raw arrays.\nTrainer uses the shard count to size microbatches and checks it against\nany batch defaults resolved at startup. Trainer rejects requests for\nHaliax mappings on an explicit layout because the configured axes may\nbelong to a different mesh.\n\nBoth layouts now select a checkpoint once. Model construction and state\nrestoration use the same checkpoint even if a newer step appears between\nthem.\n\nNative Llama uses this interface in #11029.\n\n---------\n\nCo-authored-by: loom <claude-max-1@openathena.ai>",
+      "sha": "d230cf2e0875ccf4f039ed5601688d846f209591",
+      "url": "https://github.com/marin-community/marin/commit/d230cf2e0875ccf4f039ed5601688d846f209591",
+      "verification_reason": "valid",
+      "verified": true
+    },
+    {
+      "author": "penfever",
+      "author_name": "Ben Feuer",
+      "authored_at": "2026-12-18T05:40:22Z",
+      "committed_at": "2026-12-18T05:40:22Z",
+      "message": "[task_curation] Repair curriculum_easy graders and pin the QC release (#13496)\n\nLaunch27 (run abc4bd0253f4) could not grade 25 `curriculum_easy` task\nIDs: every verifier\nverdict failed closed as an invalid task. The pinned verifyit pytest\nenvironment reproduced all\n25 verdicts on Iris (jobs `qc-curriculum-repro-empty-20261215-v4` and\n`qc-curriculum-reference-pinned-20261215-v3`), in four classes: 11 rows\nwhose hidden tests import a\n`solution` module the prompt never declares, 12 whose tests need a\nmodule the pinned lock lacks\n(torch ×4, tensorflow ×2, and one each of pymc3, rasterio, spacy,\nwhatlies, ebbef2p and pyarrow),\none Django row that scores a covered 0.0 because its settings are\nconfigured after the candidate\nmodel imports, and one row that crashes at collection in the trusted\nloader\n(`module_from_spec`/`exec_module` without the `sys.modules` registration\ndataclass processing\nrequires).\n\nThis PR pins a repaired source release and its grader environment so the\nnext selection can\ngrade these tasks. The release\n`open-athena/task-trove-curriculum-easy-qc-20261215-v1` @\n`02b5efb80f2cb814a42a3d1cdb148d1d7ac0657f`\n(502 rows, private pending release) keeps the 480 unrepaired rows\nbyte-identical, repairs 22\ntask specs, and drops 3 exclusions with their evidence in its\n`manifest.json`:\n\n- 1 exclusion is an unpinable dependency: pymc3 (Theano-PyMC 1.1.2\ncannot build on the pinned\nPython 3.12 and conflicts with the environment's numpy 2.x stack). 2 are\nprompt/test\ncontradictions too large for a mechanical fix: the conky task's prompt\ndeclares a bash script\nwhile its test drives an undeclared Python generator, and the prompt's\nstated `gather_tree`\ntraversal contradicts both the hidden tests and the real\nTensorFlow-Addons kernel.\n- The 22 repairs change only module contracts, grader dependencies and\nsettings: test import\ntargets moved to the prompt-declared deliverable (one line per test, all\nassertions\nbyte-identical), `candidate_modules` corrected where the list omitted\nthe deliverable, two\ntests-dir conftest bootstraps (Django settings, spaCy pre-E966\n`add_pipe`), candidate-fail-\nclosed loader guards (autolamella, py), and the verifier environment\nmoved to the extended\n  curriculum grader lock `images/env-fc2c155fd0c2eb6c`.\n\nThe default `curriculum_easy` cohort therefore moves from the 457-row\n2026-12-04 release to this\n502-row derivative of a different base, `…retained-20261116-v1` (505\nrows). That is 45 more tasks\nfor every consumer of the source, 22 of them repairs and the rest rows\nthe newer base carries; the\nbase is the one launch27 actually trained on, so the cohort and the run\nagree.\n\n`CURRICULUM_EASY_TEST_IMPORTS` gains rasterio 1.5.2, gensim 4.4.0, spacy\n3.8.16 and pscript 0.8.1\n(torch 2.14.1, tensorflow 2.21.0, pyarrow 26.0.0 and the other pins were\nalready declared), each\ncommented with the repaired task it serves; `EXCLUDE_NEWER` stays\n2026-10-14.\n`PREBUILT_COHORTS[\"curriculum_easy\"]` now pins the repaired release, and\n`campaign_releases.py`\nrecords it with the validation receipts. The row layout the release\npublishes is canonical task\nspecs, so both recorders import it with the canonical reader.\n\nValidation on Iris in-region: all 22 repaired tasks score 0.0 on an\nempty submission and 1.0 on\nan authored reference solution in the extended grader environment (jobs\n`qc-curriculum-validation-repaired-20261215-v1`,\n`qc-curriculum-validation-riocogeo-20261215-v1`).\nEmpty submissions of valid tasks now score a covered 0.0 instead of\nfailing as invalid tasks.\n\nThe build recipe is archived on `marin-community/marin-logbooks` branch\n`codex/12695-curriculum-easy-qc` at\n`643c97856c3b8a33eccdaadf520adea5e9667ae6`, pinned next to the\nrelease as `CURRICULUM_EASY_QC_RECIPE_REVISION`. Its per-task repair\nrecords are test and\nreference files from the private release, so they are not in that\narchive: the pin records the\nprocedure, not those inputs.\n\nPart of #12695.\n\n---------\n\nCo-authored-by: penfeuer <penfeuer@users.noreply.github.com>",
+      "sha": "e3e81d9480789edaf3d036a95e58f75ba2b31e89",
+      "url": "https://github.com/marin-community/marin/commit/e3e81d9480789edaf3d036a95e58f75ba2b31e89",
+      "verification_reason": "valid",
+      "verified": true
+    },
+    {
+      "author": "ravwojdyla",
+      "author_name": "Rafal Wojdyla",
+      "authored_at": "2026-12-18T02:04:03Z",
+      "committed_at": "2026-12-18T02:04:03Z",
+      "message": "[iris] Give external collaborators their own Iris Access policy (#13616)\n\nExternal collaborators should get Iris sign-in from a Cloudflare Access\npolicy of\ntheir own, so that a collaborator grant never edits the organization\npolicy.\nPreviously, the code put the `irisAllowedPrincipals` addresses into the\ninline\n`Iris Human SSO` policy, next to the `openathena.ai` domain rule. The\nlive `iris`\napplication already used reusable account-level policies, and the\ncollaborator\nemails were in `iris - Allow humans (openathena.ai)`.\n\nIris now attaches three reusable `ZeroTrustAccessPolicy` resources, in\nprecedence\norder: `iris - Allow humans (openathena.ai)` with only the domain rule,\n`iris - Allow external collaborators` with the `irisAllowedPrincipals`\naddresses as\nPulumi secrets, and `iris - Service Auth (machine callers)` with the\nIris service\ntokens. The names agree with the live policies. With no external\naddresses, the\nexternal policy is not made, because Cloudflare rejects a policy without\ninclude\nrules. Grafana and Marina keep their inline policies.\n\nThe live application has these three policies since 2026-12-18. The\nexternal policy\nholds human-079, human-080, human-088, and human-089, and the domain\npolicy has only\n`openathena.ai`. Control-plane `pulumi up` stays on hold. When the state\nis repaired,\nimport the three policies instead of creating them. The live service\npolicy has only\nthe `iris-grafana` token, but the code also lists `iris-marina`. This PR\ndoes not\nchange that difference.\n\nFollow-up to #13559.",
+      "sha": "1cc851c348a452b73915bc105b2ee0d72fa1f0d8",
+      "url": "https://github.com/marin-community/marin/commit/1cc851c348a452b73915bc105b2ee0d72fa1f0d8",
+      "verification_reason": "valid",
+      "verified": true
+    },
+    {
+      "author": "penfever",
+      "author_name": "Ben Feuer",
+      "authored_at": "2026-12-18T01:58:15Z",
+      "committed_at": "2026-12-18T01:58:15Z",
+      "message": "[shellbox] Start root LOCAL image guests without a user namespace (#12731)\n\nContainer-image tasks on GB200 workers should start. Previously they\nstopped at startup with\n\n    Can't mount proc on /newroot/proc: Operation not permitted\n\nA prepared image guest always ran in a private user namespace, and bwrap\nmounted a fresh `/proc` for it. GPU pods overmount `/proc` (the NVIDIA\nruntime binds `/proc/driver/nvidia`), and the kernel refuses a `/proc`\nmount from a non-initial user namespace while such an overmount exists.\nRoot LOCAL machines with host programs already ran without a user\nnamespace, so only image guests broke.\n\nImage guests called as `0:0` now run in the initial user namespace, as\nroot host-program guests do, when the launcher holds `CAP_SYS_ADMIN`,\n`CAP_SYS_CHROOT`, and `CAP_SETPCAP`, plus `CAP_NET_ADMIN` when the\nmachine denies external networking. There the user namespace added no\nisolation: `0:0` mapped to `0:0`, and bwrap dropped every capability\nregardless.\n\nThree cases keep the user namespace with its `--uid 0 --gid 0` mapping:\nnon-root callers, root callers whose primary or effective GID is not 0\n(so `USER 0:0` still sees guest GID 0), and root callers missing any of\nthose capabilities. Without the namespace, either of the last two would\nfail at namespace creation or when bwrap brings up loopback with\nnetworking denied.\n\n---------\n\nCo-authored-by: penfeuer <penfeuer@users.noreply.github.com>",
+      "sha": "604cff9347961be41d4918cb4246efc5d558fefa",
+      "url": "https://github.com/marin-community/marin/commit/604cff9347961be41d4918cb4246efc5d558fefa",
+      "verification_reason": "valid",
+      "verified": true
+    },
+    {
+      "author": "penfever",
+      "author_name": "Ben Feuer",
+      "authored_at": "2026-12-18T01:40:29Z",
+      "committed_at": "2026-12-18T01:40:29Z",
+      "message": "[rl] Penalize malformed reasoning and tool calls in failed rollouts (#12849)\n\nDuring RL, a model can fail a task because its output is badly formed:\nit never closes its reasoning, writes a tool call inside its reasoning,\nor sends broken JSON. The task reward only says that the whole attempt\nfailed. It does not show the model which token caused the problem. SkyRL\ncould already penalize malformed reasoning at the token where it goes\nwrong, but not malformed tool calls or JSON.\n\nThis PR adds an optional penalty for all of these errors. It is off by\ndefault (`closure_compiler.enabled: false`). When it is on, SkyRL checks\neach reply, finds the sampled token where each error occurs, and lowers\nthat token's advantage. Only failed attempts are penalized, and task\nrewards do not change.\n\n| Error | Default penalty |\n|---|---|\n| Unclosed reasoning or tool call, or a tool call inside reasoning |\n0.25 |\n| Invalid or incomplete JSON | 0.25 |\n| Valid JSON that does not match the tool or submission schema | 0.15 |\n| Extra or mismatched opening and closing tags | 0.10 |\n\nThe total penalty for one attempt is capped at 1.0. Setting\n`max_penalty` to 0 records the errors without penalizing them. A reply\ncut off by the length limit is not penalized for being unclosed. A\nconfig cannot also enable the existing `reasoning_span` penalty for\nreasoning markers, because both would penalize the same error.\n\nTo check submissions against a schema, Terminus now sends its JSON\nsubmission schema with each request. This changes the `terminus-2`\nharness revision, so new evaluations do not resume episodes from older\nruns.\n\nIn a 50-step Mochi run with the penalty on, these errors fell during\ntraining. From steps 1-10 to steps 41-50, schema errors fell from 25.9%\nto 10.4% of rollouts, and extra or mismatched tags fell from 8.2% to\n2.9%. The control run did not record these counts, so some of the drop\nmay come from RL itself.\n\nThe penalty did not improve evaluation scores. Compared with the control\nrun, the chat average was 0.036 lower (95% confidence interval 0.004 to\n0.069 lower). The agent average was about the same, but those\nevaluations were too small to detect a difference. This is why the\npenalty stays off by default. These results come from an earlier version\nof this code.\n\nResearch logbook:\nhttps://github.com/marin-community/marin-logbooks/issues/115\n\n---------\n\nCo-authored-by: penfeuer <penfeuer@users.noreply.github.com>\nCo-authored-by: loom <claude-max-1@openathena.ai>",
+      "sha": "b2f895eeaa4065633f99e55d52fd3831fe4c93d3",
+      "url": "https://github.com/marin-community/marin/commit/b2f895eeaa4065633f99e55d52fd3831fe4c93d3",
+      "verification_reason": "valid",
+      "verified": true
+    },
+    {
+      "author": "penfever",
+      "author_name": "Ben Feuer",
+      "authored_at": "2026-12-18T01:40:25Z",
+      "committed_at": "2026-12-18T01:40:25Z",
+      "message": "[task_curation] Give released sources their own model and source_id (#12957)\n\nA released source is now its own model keyed by a required,\ncanonicalized\n`source_id` instead of a URI-keyed `HeldoutSource` subclass with an\noptional\nAtlas tag. This carries out the design from the review discussion\n(davidlundgren's sketch): a release is a `TaskSource` like a curated\ncorpus,\nnot a URI lookup inside `write_training`.\n\n`ReleasedSource` requires `source_id`, canonicalized like curated ids by\n`canonical_recipe`. The id keys `source_limits` and the summary's\n`source_counts`, and `task_selection_step` checks distinct ids across\ncurated\nand released sources. Curated and released inputs share one `records()`\nprotocol, so `candidates()` consumes `SelectionInput` and\n`ReleasedSource`\nuniformly instead of looking releases up by URI. `lowered` stays a file\nformat\nthat only chooses the column to parse; the reference page says one\nenvelope is\none row.\n\nUnchanged: the curated sources dict shape (task-set definitions and\nlocks),\nthe SHA-256, row-count and agentic checks on releases, `family_limits:\nnull`\nretention, and selection behavior.\n\n**Pins updated.** `snowball-100k-agentic.json` keys its release quota by\n`princeton-nlp:SWE-bench_Verified` instead of the release URI, and\n`SourceOrigin` gains `PRINCETON_NLP = \"princeton-nlp\"`, the upstream\nprovider\nof the swe-verified TaskSpec release. `big-mochi.json` and its pilot key\ntheir\nthree remaining releases by canonical id (goedel was dropped in #13450).\nEach\nlock's `definition_sha256` is recomputed for its new definition;\n`content_sha256` is unchanged because the published selection content is\nuntouched.\n\n`lock --adopt` of a panel published before the keying change maps the\nstored\nrecipe's release URIs onto the definition's canonical ids, so the\nchecked-in\nlocks stay reproducible.\n\nPart of #105\n\n---------\n\nCo-authored-by: penfeuer <penfeuer@users.noreply.github.com>\nCo-authored-by: loom <claude-max-1@openathena.ai>",
+      "sha": "5d9faf1b287c278fc57b0460028804320897dc24",
+      "url": "https://github.com/marin-community/marin/commit/5d9faf1b287c278fc57b0460028804320897dc24",
+      "verification_reason": "valid",
+      "verified": true
+    },
+    {
+      "author": "dlwh",
+      "author_name": "David Hall",
+      "authored_at": "2026-12-18T01:33:03Z",
+      "committed_at": "2026-12-18T01:33:03Z",
+      "message": "[iris] Add Scavenger access for an external collaborator (#13606)\n\nIris and Marina previously shared one external sign-in list. Give each\napplication its own list so an Iris grant preserves existing Marina\naccess.\n\nRegister one encrypted principal, assign the hub's user role and\nScavenger\nceiling, and allow submission on the three production CoreWeave spokes.\n\nBefore deployment, sync the new entry to the shared OpenBao principal\ndirectory and verify it reaches the hub and spokes. The Cloudflare\npreview\nand controller preflight require the mapping.",
+      "sha": "b06e5af94e76f5417cb4afa408cd228bc15c2353",
+      "url": "https://github.com/marin-community/marin/commit/b06e5af94e76f5417cb4afa408cd228bc15c2353",
+      "verification_reason": "valid",
+      "verified": true
+    },
+    {
+      "author": "ravwojdyla",
+      "author_name": "Rafal Wojdyla",
+      "authored_at": "2026-12-18T00:27:53Z",
+      "committed_at": "2026-12-18T00:27:53Z",
+      "message": "[iris] Grant Scavenger access to an external collaborator (#13612)\n\nAn external collaborator needs Iris access. Collaborators get the hub\nuser\nrole, the Scavenger budget ceiling, and submission on the production\nCoreWeave spokes.\n\nRegister one encrypted principal and grant it that access on the hub and\non\ncw-rno2a, cw-us-east-02a, and cw-us-east-08a. Add it to the Iris sign-in\nlist for Cloudflare Access.\n\nThe shared OpenBao principal directory already maps the new ID, and the\nhub\nand spoke Secrets have synced it. The grants take effect after\ncontroller\nrollouts. Control-plane pulumi up is on hold, so the sign-in also needs\nthe\nsame edit to the live Cloudflare Iris policy.\n\n#13606 adds a principal at the same lines and splits the Iris and Marina\nsign-in lists. The new ID belongs only in the Iris list.",
+      "sha": "a49c1afb62d557fe1fcaa399e00c6c6af67a4ba7",
+      "url": "https://github.com/marin-community/marin/commit/a49c1afb62d557fe1fcaa399e00c6c6af67a4ba7",
+      "verification_reason": "valid",
+      "verified": true
+    }
+  ],
+  "source": "marin-community/marin",
+  "window": {
+    "end": "2026-12-19T00:00:00Z",
+    "start": "2026-12-18T00:00:00Z"
+  }
+}

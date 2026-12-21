@@ -1,0 +1,76 @@
+{
+  "commit_count": 6,
+  "commits": [
+    {
+      "author": "dlwh",
+      "author_name": "David Hall",
+      "authored_at": "2026-12-20T21:54:58Z",
+      "committed_at": "2026-12-20T21:54:58Z",
+      "message": "[levanter] Use the available devices when the staging mesh is empty (#13628)\n\nJAX represents the empty mesh shape as a mapping. Comparing it to an\nempty tuple caused best_effort_sharding to construct an unusable\nNamedSharding. Check mesh.empty before selecting a device layout.\n\nThe [eight-device CPU\nrerun](https://iris.oa.dev/#/job/%2Fdlwh%2Fgrug-primitives-dec18d)\nincludes staging across the default devices and a smaller explicit\ndevice list.",
+      "sha": "caddf20bed644173c59ed57149f6562bc52a177a",
+      "url": "https://github.com/marin-community/marin/commit/caddf20bed644173c59ed57149f6562bc52a177a",
+      "verification_reason": "valid",
+      "verified": true
+    },
+    {
+      "author": "dlwh",
+      "author_name": "David Hall",
+      "authored_at": "2026-12-20T21:54:04Z",
+      "committed_at": "2026-12-20T21:54:04Z",
+      "message": "[levanter] Move the ragged dot kernels and MoE dispatch out of Haliax (#13630)\n\nKeep grouped matrix multiplies, custom gradients and device selection\ntogether in Levanter. Move the named expert layer next to Mixtral and\nQwen3 MoE. Grug uses the array checkpoint helper and shares Levanter’s\nprofiler decorator with the named expert layer. Its MoE implementation\nimports without Haliax.\n\nThe [Haliax\nsuite](https://iris.oa.dev/#/job/%2Fdlwh%2Fhaliax-cpu-suite-dec18) and\n[H100 dispatch\nchecks](https://iris.oa.dev/#/job/%2Fdlwh%2Flevanter-ragged-gpu-dec18)\npassed. The [eight-device CPU\nrun](https://iris.oa.dev/#/job/%2Fdlwh%2Flevanter-moe-dec18) passed 135\ntests and hit two unsupported ragged-all-to-all operations. [Both cases\npassed on two\nH100s](https://iris.oa.dev/#/job/%2Fdlwh%2Flevanter-moe-ep-dec18).\nStacked on #13623.",
+      "sha": "03f87b14edd06f490ecf52f64a78b3f73a957d29",
+      "url": "https://github.com/marin-community/marin/commit/03f87b14edd06f490ecf52f64a78b3f73a957d29",
+      "verification_reason": "valid",
+      "verified": true
+    },
+    {
+      "author": "dlwh",
+      "author_name": "David Hall",
+      "authored_at": "2026-12-20T21:52:49Z",
+      "committed_at": "2026-12-20T21:52:49Z",
+      "message": "[levanter] Run the Native Llama core without Haliax (#13623)\n\nNative Llama previously loaded Haliax through rotary embeddings and\nactivation selection. Separate the named rotation from the shared\nfrequency calculation and apply the JAX activations to array leaves. The\nraw loss also divides by a safe denominator so a fully masked batch\ncontributes zero gradients.\n\nUse Levanter’s `named_call` to distinguish layers in JAX profiles. Label\nthe shared MLP forward path so direct calls from the block also appear\nunder `NativeLlamaMlp`.\n\nThe model core computed a loss and gradients in a two-device CPU\nenvironment with marin-haliax omitted. A [tensor-parallel H100\ncheck](https://iris.oa.dev/#/job/%2Fdlwh%2Fnative-llama-raw-tp2-dec18b)\ncompared loss against dense logits and checked fully masked gradients\nwith Haliax imports blocked. The [CPU parity\nsuite](https://iris.oa.dev/#/job/%2Fdlwh%2Fnative-llama-core-dec18c)\ncovered rotary embeddings, model numerics and sharding. The shared\nTrainer still requires Haliax.\n\nStacked on #13622.",
+      "sha": "629619f51dafc8968ef3b87ad4e08507fb2f1ba2",
+      "url": "https://github.com/marin-community/marin/commit/629619f51dafc8968ef3b87ad4e08507fb2f1ba2",
+      "verification_reason": "valid",
+      "verified": true
+    },
+    {
+      "author": "dlwh",
+      "author_name": "David Hall",
+      "authored_at": "2026-12-20T09:27:50Z",
+      "committed_at": "2026-12-20T09:27:50Z",
+      "message": "[levanter] Keep Grug validation examples in raw arrays (#13622)\n\nTagged evaluation converted validation examples to named arrays before\nGrug converted them back. Give Grug evaluators the original tokens,\nweights and masks, and apply the named adapter only for named consumers.\nMove the conversions out of the raw example module.\n\nThe [Grug tagged-evaluation\ntests](https://iris.oa.dev/#/job/%2Fdlwh%2Fraw-tagged-eval-dec18c) cover\nfractional scoring weights and shuffled examples.",
+      "sha": "deb02da31f1625165bf160892848fe69402c4fdb",
+      "url": "https://github.com/marin-community/marin/commit/deb02da31f1625165bf160892848fe69402c4fdb",
+      "verification_reason": "valid",
+      "verified": true
+    },
+    {
+      "author": "dlwh",
+      "author_name": "David Hall",
+      "authored_at": "2026-12-20T09:14:51Z",
+      "committed_at": "2026-12-20T09:14:51Z",
+      "message": "[levanter] Decouple Grug attention and fused loss from Haliax (#13621)\n\nImporting Grug reference attention eagerly loaded the named XLA flash\nbackend. Fused loss also imported Haliax for device lookup, tracing and\nmultihost coordination. Both primitives now load without Haliax. The XLA\nflash backend still uses named arrays when selected.\n\nJAX labels module calls `__call__` by default. Move `named_call` into\nLevanter so Grug and the existing model layers retain qualified method\nnames, class labels and explicit overrides without importing the\ndecorator from Haliax.\n\nKeep the distributed barriers and JSON collectives together so they\nshare the same sequence counter. Use Grug’s existing mesh lookup for\nSplash.\n\nThe focused CPU run passed 15 tests and skipped two. The wider local run\nstopped after 2,336 passes with 20 test timeouts and 19 worker losses. A\n[two-H100\nrun](https://iris.oa.dev/#/job/%2Fdlwh%2Fnative-llama-raw-tp2-dec18b)\nexercised these primitives with the subsequent Native Llama changes and\nHaliax imports disabled.",
+      "sha": "eb457417eb20ddb00f2168877cda4d94ea659eb6",
+      "url": "https://github.com/marin-community/marin/commit/eb457417eb20ddb00f2168877cda4d94ea659eb6",
+      "verification_reason": "valid",
+      "verified": true
+    },
+    {
+      "author": "dlwh",
+      "author_name": "David Hall",
+      "authored_at": "2026-12-20T08:48:24Z",
+      "committed_at": "2026-12-20T08:48:24Z",
+      "message": "[verifyit] Strip trailing sentence punctuation in math parsing (#13708)\n\nAnchored math references and boxed or unboxed replies with a single\ntrailing sentence mark (`.` or `,`) previously failed whole-expression\nparsing or scored `0.0` against clean references — for example `\\pi \\ln\n2.` from `tasktrove-math_gym` and `\\begin{pmatrix} -1 & 0 \\\\ 0 & -1\n\\end{pmatrix}.` from `rlvr_math` (#11973).\n\n## Changes\n\n- Add `strip_trailing_sentence_punctuation` in\n`lib/verifyit/src/verifyit/modes/extract.py` to drop at most one\ntrailing `.` or `,` while preserving ellipses (`...`), repeated\npunctuation (`42..`, `42.,`), LaTeX escapes (`\\.`, `\\,`), and\ninvisible/sized delimiters (`\\right.`, `\\Bigr.`), and reuse it in\n`final_math_claim`.\n- Apply `_unwrap_math_delimiters` across anchored math parsing\n(`_prepare_math_latex`, `_parse_final_expression`,\n`_unwrap_choice_text`, and period-only stripping in `_split_members` so\ntruncated lists like `1, 2,` remain invalid).\n- Move the `rlvr_math` matrix-with-period case out of\n`test_math_partial_reference_is_invalid_before_scoring` into\n`test_math_trailing_sentence_punctuation` (asserting full-matrix\nequivalence and rejecting `-1`), and add regression cases for\nscalar/list references, boxed/unboxed replies, escapes, and preserved\nnon-stripping edge cases.\n\n## Verification\n\n- `./infra/pre-commit.py --changed-files --fix` — passed\n- `uv run pyrefly check lib/verifyit/src/verifyit/modes/extract.py\nlib/verifyit/src/verifyit/modes/grade_math.py\nlib/verifyit/tests/test_math_answer.py` — 0 errors\n- `./infra/pre-commit.py --review --calling-agent=codex` — 0 findings\nacross all arms\n- `uv run --package marin-verifyit --group test pytest\nlib/verifyit/tests/ -q` — 2270 passed, 2 skipped",
+      "sha": "803654e1cc2874500a1eb007c5eb070f54cc3bab",
+      "url": "https://github.com/marin-community/marin/commit/803654e1cc2874500a1eb007c5eb070f54cc3bab",
+      "verification_reason": "valid",
+      "verified": true
+    }
+  ],
+  "source": "marin-community/marin",
+  "window": {
+    "end": "2026-12-21T00:00:00Z",
+    "start": "2026-12-20T00:00:00Z"
+  }
+}

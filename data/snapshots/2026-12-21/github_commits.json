@@ -1,0 +1,98 @@
+{
+  "commit_count": 8,
+  "commits": [
+    {
+      "author": "dlwh",
+      "author_name": "David Hall",
+      "authored_at": "2026-12-21T19:11:55Z",
+      "committed_at": "2026-12-21T19:11:55Z",
+      "message": "[levanter] Add selected-expert dispatch to moe_mlp (#12046)\n\nAdd a `moe_mlp` implementation for decode batches with one token row per\nexpert shard on an EP-only mesh. The implementation gathers token\nactivations, expert IDs, and combine weights, then indexes the requested\nmatrices on the owning shards and reduce-scatters the results. Other\nsupported expert-parallel layouts use grouped dispatch. Snowball\nreserves worst-case capacity at paged decode in #12066, and the\ndispatcher honors grouped capacity on callers that use a smaller limit.\n\nThe packed and unpacked CPU fixtures check exact output and zero\npadding. They also verify lowering slices a single resident\ndown-projection matrix per route. On one v5p-8, a four-row BF16\nSnowball-shaped MoE layer took 405 µs median with selected dispatch and\n561 µs with grouped dispatch. Optimized HLO showed token and routing\nall-gathers with no expert weight all-gather. Relative RMS difference\nwas 0.23%. [Iris\nprobe](https://iris.oa.dev/#/job/%2Fdlwh%2Fsnowball-v5p-selected-moe-lowering)\n\n---------\n\nCo-authored-by: loom <claude-max-1@openathena.ai>",
+      "sha": "d7b66dfed6f3f706c2bed9dd11d329dbaecc5ad6",
+      "url": "https://github.com/marin-community/marin/commit/d7b66dfed6f3f706c2bed9dd11d329dbaecc5ad6",
+      "verification_reason": "valid",
+      "verified": true
+    },
+    {
+      "author": "yonromai",
+      "author_name": "Romain Yon",
+      "authored_at": "2026-12-21T19:04:32Z",
+      "committed_at": "2026-12-21T19:04:32Z",
+      "message": "[inference] Handle follower exits during coordinated shutdown (#12022)\n\nA vLLM follower should shut down cleanly when the leader requests it.\nPreviously, a process exit could fail the job before the follower read\nthat request. [BF16 and FP8\ntrials](https://github.com/marin-community/marin-logbooks/blob/652ad9a3f5f7da48d93223b033f43d05af43a2b5/logbooks/57-inference-perfmax/analysis/fp8-qualification-01a1f7c4/notebook.md#L188-L204)\nlost leader results with this symptom. The logs do not establish the\norder of events.\n\nWhen a health check reports an exit, the follower now reads the\ncoordinator once. Only a confirmed shutdown lets it finish normally. If\nthe request is absent or the coordinator is unreachable, the follower\nraises the original error without entering the retry loop.\n\nOn CPU, a child exiting with code 0 reproduced the failure on main with\nshutdown requested before or during the health check. Both cases now\npass. Local checks with a fake vLLM launcher and a stand-in Ray process\nexercised both production health callbacks. The leader waited for\nacknowledgement after teardown.\n\n---------\n\nCo-authored-by: Romain Yon <1596570+yonromai@users.noreply.github.com>",
+      "sha": "29657e305389c02301ec4e04be089a54696b100e",
+      "url": "https://github.com/marin-community/marin/commit/29657e305389c02301ec4e04be089a54696b100e",
+      "verification_reason": "valid",
+      "verified": true
+    },
+    {
+      "author": "hrl20",
+      "author_name": "Louisa H",
+      "authored_at": "2026-12-21T16:15:47Z",
+      "committed_at": "2026-12-21T16:15:47Z",
+      "message": "[control-plane] Disable Cloudflare Access binding cookies for CLI auth (#13721)\n\n## Summary\nDisable Cloudflare Access binding cookies\n(`enable_binding_cookie=False`) on `access-app-marina`,\n`access-app-grafana`, and `access-app-iris` in\n`infra/control-plane/cloudflare_access.py`.\n\n## Root Cause\nLive inspection of Cloudflare Access on `cw-us-east-02a` showed:\n- `iris.oa.dev`: `enable_binding_cookie: false` (CLI tokens accepted)\n- `marina.oa.dev`: `enable_binding_cookie: true` (CLI tokens rejected)\n- `grafana.oa.dev`: `enable_binding_cookie: true` (CLI tokens rejected)\n\nCloudflare Access binding cookies (`CF_AppSession`) bind JWTs to a\nbrowser cookie and are incompatible with `cloudflared` CLI tokens\n(`cf-access-token` / bare `CF_Authorization`), causing edge rejection\nwith `auth_status: NONE`. Setting `enable_binding_cookie=False` across\nall three apps fixes Marina and Grafana CLI authentication and\nreconciles Iris with its live setting so future Pulumi runs do not\nre-break `iris.oa.dev` CLI auth.\n\n## Verification\n- `pytest infra/control-plane/tests/test_control_plane.py` — 18 passed\n(updated assertions to verify `enableBindingCookie is False` on\n`iris.oa.dev`, `marina.oa.dev`, and `grafana.oa.dev`).\n- `./infra/pre-commit.py --changed-files` and `./infra/pre-commit.py\n--review --calling-agent=claude` — clean (0 findings).\n\nFixes #13696",
+      "sha": "6ff93627710d989d02c6f39d5717564158edf46f",
+      "url": "https://github.com/marin-community/marin/commit/6ff93627710d989d02c6f39d5717564158edf46f",
+      "verification_reason": "valid",
+      "verified": true
+    },
+    {
+      "author": "dlwh",
+      "author_name": "David Hall",
+      "authored_at": "2026-12-21T10:14:36Z",
+      "committed_at": "2026-12-21T10:14:36Z",
+      "message": "[iris] Grant Iris hub Batch access to a registered principal (#13692)\n\nAn existing registered collaborator already has submission access on the\nthree production CoreWeave spokes (`cw-rno2a`, `cw-us-east-02a`, and\n`cw-us-east-08a`), but previously lacked sign-in and hub authorization\non\n`iris.oa.dev` after the CoreWeave control-plane cutover.\n\nAdd `human-054` to `irisAllowedPrincipals` in the control-plane stack\nconfig, assign it the `user` role on the `marin` hub, and place it in\nthe unlimited Batch budget tier (`budget_limit: 0`,\n`PRIORITY_BAND_BATCH`).\n\nBefore rolling the `iris-hub` controller, confirm `human-054` is present\nin the shared OpenBao principal directory\n(`secret/shared/principal-directory`) and synced to\n`iris-hub-principal-directory`. Because control-plane `pulumi up` stays\non hold, the same address also needs to be added to the live\n`iris - Allow external collaborators` Cloudflare Access policy.",
+      "sha": "e7106a0e1735dd2604c5df2fe5ba0703a822b3af",
+      "url": "https://github.com/marin-community/marin/commit/e7106a0e1735dd2604c5df2fe5ba0703a822b3af",
+      "verification_reason": "valid",
+      "verified": true
+    },
+    {
+      "author": "dlwh",
+      "author_name": "David Hall",
+      "authored_at": "2026-12-21T04:24:51Z",
+      "committed_at": "2026-12-21T04:24:51Z",
+      "message": "[levanter] Accumulate gradients and update TrainerState without Haliax (#13632)\n\nImports in `grad_accum`, `trainer_state`, `tree_utils` and `utils/types`\nmade Haliax mandatory for array training. Move the named microbatch loop\nand optimizer traversal to their consumers. Both paths share weighted\nreductions and gradient-carried state.\n\nOn single-example microbatches, `jnp.roll` dropped a unit batch mesh\naxis from next-token labels. A wrapping gather preserves that axis. With\nHaliax uninstalled, two CPU devices matched accumulated gradients to the\nfull batch and reduced loss from 4.964 to 3.431 after one Adam step. The\nfull Trainer still imports named modules.\n\nStacked on #13631.",
+      "sha": "52c25a87d0518bdfb6003d11935bf6f0ce984ee2",
+      "url": "https://github.com/marin-community/marin/commit/52c25a87d0518bdfb6003d11935bf6f0ce984ee2",
+      "verification_reason": "valid",
+      "verified": true
+    },
+    {
+      "author": "dlwh",
+      "author_name": "David Hall",
+      "authored_at": "2026-12-21T03:24:36Z",
+      "committed_at": "2026-12-21T03:24:36Z",
+      "message": "[levanter] Own gradient-carried state and quantized training in Levanter (#13631)\n\nHaliax owned gradient-carried state and quantized training, pulling AQT\ninto every installation. Move those features and AQT to Levanter. Haliax\nkeeps the dot-general interface its named layers use. Since AQT also\nsupplied Rich transitively, `haliax.debug.visualize_shardings` now\nprints a text layout when Rich is unavailable.\n\nThe [original H100\ntest](https://iris.oa.dev/#/job/%2Fdlwh%2Fhaliax-fp8-baseline-dec18) let\nXLA fuse the squared loss’s gradient cast into a cuBLASLt GEMM with E5M2\noutput. A nonlinear activation keeps those operations separate. The\n[updated H100\ntest](https://iris.oa.dev/#/job/%2Fdlwh%2Flevanter-fp8-gpu-dec18b)\nverified three FP8 GEMMs with no BF16 fallback. The [Haliax\nsuite](https://iris.oa.dev/#/job/%2Fdlwh%2Fhaliax-without-aqt-dec18)\npassed without AQT.\n\nStacked on #13625.",
+      "sha": "b60331cc08b97bcac756724e75ec413d670c4f58",
+      "url": "https://github.com/marin-community/marin/commit/b60331cc08b97bcac756724e75ec413d670c4f58",
+      "verification_reason": "valid",
+      "verified": true
+    },
+    {
+      "author": "XiaoyuanWang111",
+      "author_name": "Xiaoyuan Wang",
+      "authored_at": "2026-12-21T03:18:40Z",
+      "committed_at": "2026-12-21T03:18:40Z",
+      "message": "[task-curation] Declare StatedFormat for RLVR-IFeval tasks (#13682)\n\nRLVR-IFeval now declares `StatedFormat()`, the answer format #13283\nadded for tasks whose own text states how the answer must look.\n`scripted_task` passes it to `conversation_task`'s `answer_format`, as\n`scored_task` does for text-to-SQL. Before this change, `PlainText()`\nmade the shell harness's `task_prompt` add \"Give your answer as plain\ntext.\" as a second user message after prompts that ask for something\nelse: of the 14,358 converted RLVR-IFeval tasks, 2,505 ask for JSON\n(624), Markdown highlights (646), Markdown bullets (621) or `* * *`\ndividers (614). `StatedFormat()` adds no message and, like\n`PlainText()`, passes the whole final message to the grader, so the\ngrader and what it reads do not change. penfever asked for this\nfollow-up on #12749 and #13283.\n\nravwojdyla's rollouts on #12749 (GLM-5.3, the same locked Big Mochi\nsamples in each format) pass 81 of 90 with `StatedFormat` against 77 of\n89 with `PlainText`; the four zeros the added line caused (JSON\nwrapping, a `<<title>>`, 26 bullets, 30 highlights) all pass.\nravwojdyla's later probe on #13283 (30 new tasks from Big Mochi lock\n`2026.12.11.7157331`) traced 3 of its 4 zeros to the same line: the JSON\noutput was dropped in both JSON tasks and a title in one of three title\ntasks. Earlier greedy replies from Llama 3.1 8B Instruct and Qwen3-14B\n(thinking off), 100 rows per group, with and without the line:\n\n| Rows (100 each) | Model | Without the line | With the line |\n|---|---|---|---|\n| JSON | Llama 3.1 8B | 0.30 | 0.15 (McNemar p = 0.008) |\n| JSON | Qwen3-14B | 1.00 | 0.95 (p = 0.06) |\n| Markdown highlights | Llama 3.1 8B | 0.52 | 0.41 (p = 0.08) |\n| Constraints that do not involve format | Llama 3.1 8B | 0.47 | 0.50 |\n\nEvery one of the 14,973 rows was converted on `main` and on this branch.\nThe 14,358 tasks differ only in their answer format and in the importer\nrevision of their `source`, and therefore in their ids, and the same 615\nrows are rejected on both. On `main`, #13283's `answer_contract` check\nfails 698 of these tasks: 669 match its JSON pattern, among them all 624\ntasks whose constraint is JSON wrapping, and 30 its option-letter\npattern (one matches both). Preparing RLVR-IFeval again on `main` would\ntherefore reject them at admission; on this branch the check passes\nevery task.\n\nThe answer format is stored in each task, so RLVR-IFeval advances to\nsource version 5, and task ids change with it. The datasets README row,\nwhich already names version 5, now also says what that version declares.\nTasks prepared from earlier versions keep `PlainText()`, and with it the\nadded line, until they are prepared again. The TaskTrove calendar\nsources are left to `JsonValueAnswer` in #13383, which ravwojdyla's\ncalendar rollouts on #12749 favour (88 of 90, against 74 with\n`StatedFormat`). `nemotron_if` builds its tasks through the same\n`scripted_task` and keeps `PlainText()` here because #13157 does not\ndraw on it.\n\nCo-authored-by: Xiaoyuan Wang <174581044+XiaoyuanWang111@users.noreply.github.com>",
+      "sha": "6f7ae08e165c659dbf97defdc8efaa9c5969c259",
+      "url": "https://github.com/marin-community/marin/commit/6f7ae08e165c659dbf97defdc8efaa9c5969c259",
+      "verification_reason": "valid",
+      "verified": true
+    },
+    {
+      "author": "dlwh",
+      "author_name": "David Hall",
+      "authored_at": "2026-12-21T03:09:14Z",
+      "committed_at": "2026-12-21T03:09:14Z",
+      "message": "[levanter] Train and evaluate Native Llama on raw LM batches (#13625)\n\nNative Llama wrapped raw datasets in `NamedLmDataset`. Its named loss\nadapter applied fractional weights before `TaggedEvaluator` applied them\nagain, so a weight of 0.25 contributed as 0.0625.\n\nPass array batches directly to Native Llama for training and evaluation.\nReturn unweighted token losses, weights and targets in the input batch\nlayout so tagged evaluation can apply each weight once, including on\nmeshes with unit replica axes. Keep named adapters for models that\nconsume named examples.\n\nThe [four-device CPU\nrun](https://iris.oa.dev/#/job/%2Fdlwh%2Fnative-llama-raw-train-dec18d)\ncovers segmented training, tagged evaluation and full-state resume.\n\nStacked on #13623.",
+      "sha": "b25d5a247ae9355ce2e1ec94bd0e060c12138f45",
+      "url": "https://github.com/marin-community/marin/commit/b25d5a247ae9355ce2e1ec94bd0e060c12138f45",
+      "verification_reason": "valid",
+      "verified": true
+    }
+  ],
+  "source": "marin-community/marin",
+  "window": {
+    "end": "2026-12-22T00:00:00Z",
+    "start": "2026-12-21T00:00:00Z"
+  }
+}

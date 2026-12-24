@@ -1,0 +1,87 @@
+{
+  "commit_count": 7,
+  "commits": [
+    {
+      "author": "dlwh",
+      "author_name": "David Hall",
+      "authored_at": "2026-12-23T23:12:45Z",
+      "committed_at": "2026-12-23T23:12:45Z",
+      "message": "[levanter] Restore TensorStore checkpoints using the original JAX tree (#13633)\n\n`tensorstore_serialization` depended on Haliax to resolve logical axis\nmappings and reconstruct `NamedArray` wrappers. Resolve those mappings\nat the checkpoint boundary and restore using concrete shardings and the\noriginal JAX tree. Preserve static metadata and key paths for filtered\nleaves when restoring a subtree.\n\nThe [checkpoint\nsuite](https://iris.oa.dev/#/job/%2Fdlwh%2Fraw-restore-dec18b) passed. A\n[two-H100\nrun](https://iris.oa.dev/#/job/%2Fdlwh%2Fllama-adam-restore-gpu-dec18)\nwithout Haliax restored all 39 array leaves and their shardings exactly\nafter an Adam step.\n\nStacked on #13632.",
+      "sha": "317abff4e805f5105bffc302760d982fb511d198",
+      "url": "https://github.com/marin-community/marin/commit/317abff4e805f5105bffc302760d982fb511d198",
+      "verification_reason": "valid",
+      "verified": true
+    },
+    {
+      "author": "penfever",
+      "author_name": "Ben Feuer",
+      "authored_at": "2026-12-23T20:42:51Z",
+      "committed_at": "2026-12-23T20:42:51Z",
+      "message": "[rl] Add Mochi and Snowball presets under the rollout timeout default (#13802)\n\nMochi and Snowball RL presets keep the deadlines their historical runs\nlaunched with, so the rollout timeout default lands as two new presets.\n\n`rl-ablations-mochi-default` is `big-mochi` with no deadline on a model\nturn, tool call, or command, a 128-turn cap, a 30-minute deadline on\neach trial attempt, and a 3,600-second admission stall. The CalibForge\nper-dataset timeout override is dropped.\n\n`rl-ablations-snowball-default` is `train-long-agentic` on the 112-H100\nlayout measured as the smallest saturated geometry (marin#11969, closing\ncomment 7092229159): ten eight-GPU trainer nodes and four DP8/EP8\nengines at interactive priority, 0.90 HBM, sixteen rollout workers, a\n2,048-trajectory window, a 1,024-group in-flight window, a three-step\ncheckpoint and evaluation cadence, and `dp_reshardable` optimizer\ncheckpoints. It uses the same rollout timeout default.\n\n| | `rl-ablations-mochi-default` | `rl-ablations-snowball-default` |\n| --- | --- | --- |\n| built from | `big-mochi` | `train-long-agentic` |\n| layout | 48 nodes × 4 GB200s, three racks | `h100x112`, 14 nodes × 8\nH100s (ten trainer, four engine) |\n| priority | production | interactive |\n| Daytona sandbox | 30 min (was 240) | 30 min (was 90) |\n| trial attempt | 1,800 s (was 14,400) | 1,800 s (was 5,400) |\n| turn, tool, and command deadlines | none (model and total were 10,800\ns) | none (model and total were 1,800 s) |\n| admission stall | 3,600 s (was 28,800) | 3,600 s (was 10,800) |\n\nThe preset tables in `docs/recipes/rl-experiments.md` list both presets.\nThe existing preset builders and shared agentic limits are unchanged, so\nevery current preset keeps its realized config.\n\n---------\n\nCo-authored-by: penfeuer <penfeuer@users.noreply.github.com>",
+      "sha": "9980c2eaba49ff378ec11e21398406e4ba51cec9",
+      "url": "https://github.com/marin-community/marin/commit/9980c2eaba49ff378ec11e21398406e4ba51cec9",
+      "verification_reason": "valid",
+      "verified": true
+    },
+    {
+      "author": "timodonnell",
+      "author_name": "Tim O'Donnell",
+      "authored_at": "2026-12-23T19:32:22Z",
+      "committed_at": "2026-12-23T19:32:22Z",
+      "message": "[rl-data] Add corrected PDBThink RL coordinate tasks (#13611)\n\nThis PR adds ~100,000 RL tasks designed to improve performance at the\nPDBThink benchmark. They use the same 19 question families with\nseparately sampled structures and questions. Programmatic coordinate\noracles supply gold answers; DeepSeek v4.1 Flash authors the\nmodel-visible prose.\n\nThe [pinned public\ndataset](https://huggingface.co/datasets/timodonnell/pdbthink-rl/tree/7724388831f4fdeaa8b1f77a626c2ea6dfc1fd74)\ncontains 99,411 coordinate questions across 19 groups. The release\nexcludes 589 unsupported or unconfirmed questions from its 100,000-task\nparent. Its card documents generation, validation and limitations. The\nRL validation/test splits are separate from the published benchmark\npanel. The [release\nvalidation](https://huggingface.co/datasets/timodonnell/pdbthink-rl/blob/7724388831f4fdeaa8b1f77a626c2ea6dfc1fd74/release/validation.json)\nreports zero split overlap by source entry, source group, sequence and\nrecorded 30% sequence cluster; the exclusion inventory covers all 68\nstructure hashes in Marin's pinned benchmark manifest.\n\nEach question group is selectable separately within its original split,\nso an unnamed curation sweep processes each of the 19 training groups\nonce. Experiments select groups in their task-set definitions. The\n`pdbthink_rl.py` header includes a `sources` mapping for the 11 groups\naccepted by the [recorded Mochi-SFT sequential\nscreen](https://github.com/marin-community/marin/pull/13611#issuecomment-7872763497),\ninformally called the \"30% threshold\" for effective prompt ratio. These\nare that run’s sequential pass decisions, measured with at most 16\nrollouts per task. Selecting all 19 training source IDs uses the full\ntraining split.",
+      "sha": "e505ed749386d10313906e38c6353e6cbec95285",
+      "url": "https://github.com/marin-community/marin/commit/e505ed749386d10313906e38c6353e6cbec95285",
+      "verification_reason": "valid",
+      "verified": true
+    },
+    {
+      "author": "penfever",
+      "author_name": "Ben Feuer",
+      "authored_at": "2026-12-23T18:04:01Z",
+      "committed_at": "2026-12-23T18:04:01Z",
+      "message": "[task_curation] Declare the Recursive-Task-Synthesis upstream (#13781)\n\n`laion/rts-1k-rootless-apptainer` serves a 984-task subset of the\nRecursive Task Synthesis corpus, but the release the subset is drawn\nfrom had no declaration of its own, so the Atlas could only admit the\nderived subset. `Zhongzhi1228/Recursive-Task-Synthesis@be44f968`\npublishes all 37,484 validated command-line tasks under CC BY 4.0, and\nthis change declares it as\n`Zhongzhi1228:Zhongzhi1228/Recursive-Task-Synthesis` with\n`intended_use=\"train\"`.\n\nThe release shards its packages into eight `data/tasks-*.tar` archives\ninstead of holding one package directory per task, so\n`harbor_packages.staged_tar_package_rows` reads one row per task\ndirectory, carrying the same reproducible package archive `package_rows`\nyields for a package directory. Conversion stays on the existing RTS\nconverter (`convert_package` → `lower_package`), so both sources lower\nthe same package bytes and the subset's tasks collapse onto the\nupstream's in the cross-source containment step.\n\nPackage archives are staged while rows are read rather than during\nacquisition because `HfSource` declares its download patterns and its\nstaged row files with the same `files` tuple: staging each package into\nthe acquisition artifact would need a new source type and matching\narchive-stage support. Reading one tar at a time keeps a worker's memory\nat one package instead of one shard.\n\nThe declaration carries the release's own CC BY 4.0 licence document at\nthe pinned commit as a licence receipt, so the license stage admits the\nsource instead of reporting a missing receipt. `Zhongzhi1228` joins the\npublisher origins in `finestore.rl.curation.SourceOrigin`, as the\ncatalog's other individual and organizational publishers do.\n\n---------\n\nCo-authored-by: penfeuer <penfeuer@users.noreply.github.com>",
+      "sha": "61971bef410649d5577f925abfb346701f282ce1",
+      "url": "https://github.com/marin-community/marin/commit/61971bef410649d5577f925abfb346701f282ce1",
+      "verification_reason": "valid",
+      "verified": true
+    },
+    {
+      "author": "dlwh",
+      "author_name": "David Hall",
+      "authored_at": "2026-12-23T05:49:25Z",
+      "committed_at": "2026-12-23T05:49:25Z",
+      "message": "[marin] Place native serving experts on a dedicated mesh axis (#12054)\n\nAdd an expert axis to Levanter serving, defaulting to one shard.\nAutomatic\ntensor parallelism uses the chips available per expert shard. The\nremaining\nquotient is the data axis.\n\nEvaluation catalogs accept Levanter engine settings under\n`serve.levanter_config`. GPU geometry validation reads the same expert\nwidth\nas the worker. Iris records the resolved tensor, expert, and data widths\nfor\ndirect and brokered serving.\n\n---------\n\nCo-authored-by: loom <claude-max-1@openathena.ai>",
+      "sha": "3e96f12aa9ef043191a67baa3f514c9143df6941",
+      "url": "https://github.com/marin-community/marin/commit/3e96f12aa9ef043191a67baa3f514c9143df6941",
+      "verification_reason": "valid",
+      "verified": true
+    },
+    {
+      "author": "dlwh",
+      "author_name": "David Hall",
+      "authored_at": "2026-12-23T05:45:59Z",
+      "committed_at": "2026-12-23T05:45:59Z",
+      "message": "[levanter] Map sliding-window KV pages into a compact pool (#12045)\n\nTrack which logical KV pages are resident in a bounded sliding-window\npool.\nKeep pages visible to any active sequence or the current prefill batch.\nWhen a new write needs space, reuse an expired page and translate both\nthe write destinations and attention page table.\n\nThe regression advances an active sequence through three logical pages\nin a two-page pool. The expired page's slot is reused and the visible\nsuffix retains its mapping.\n\n---------\n\nCo-authored-by: loom <claude-max-1@openathena.ai>",
+      "sha": "2502af3c1261b9665b877be8e9acd3d2e675bbf2",
+      "url": "https://github.com/marin-community/marin/commit/2502af3c1261b9665b877be8e9acd3d2e675bbf2",
+      "verification_reason": "valid",
+      "verified": true
+    },
+    {
+      "author": "dlwh",
+      "author_name": "David Hall",
+      "authored_at": "2026-12-23T05:38:33Z",
+      "committed_at": "2026-12-23T05:38:33Z",
+      "message": "[levanter] Add batch-invariant TPU XSA projection (#12055)\n\nAdd a TPUv4 implementation of exclusive self-attention, which subtracts\nthe component of each attention row parallel to its value row. The\nrow-local forward computes in FP32 and supports FP32 or BF16 attention\nand value tensors. The reference adjoint returns gradients in each\ninput’s storage dtype and layout.\n\nAll nine tests passed on a v4-8. The row outputs matched bitwise across\ntested batch shapes and permutations in both dtypes. The FP32 path also\nmatched an independent projection oracle. Seven portable tests passed,\nincluding gradient and sharding checks.\n\nTPU run:\nhttps://iris.oa.dev/#/job/%2Fdlwh%2Fsnowball-upstream-fixed-xsa-v4-20261123\n\n---------\n\nCo-authored-by: loom <claude-max-1@openathena.ai>",
+      "sha": "5ef0df000df4b3aaa4ffdf7207c7b8ceb7d29ab4",
+      "url": "https://github.com/marin-community/marin/commit/5ef0df000df4b3aaa4ffdf7207c7b8ceb7d29ab4",
+      "verification_reason": "valid",
+      "verified": true
+    }
+  ],
+  "source": "marin-community/marin",
+  "window": {
+    "end": "2026-12-24T00:00:00Z",
+    "start": "2026-12-23T00:00:00Z"
+  }
+}

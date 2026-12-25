@@ -1,0 +1,32 @@
+{
+  "commit_count": 2,
+  "commits": [
+    {
+      "author": "penfever",
+      "author_name": "Ben Feuer",
+      "authored_at": "2026-12-24T18:05:52Z",
+      "committed_at": "2026-12-24T18:05:52Z",
+      "message": "[task_curation] Declare the TermGrade Linux terminal tasks (#13839)\n\nTermGrade ships 1,004 executable Linux terminal tasks with an\ninstruction, setup script, pytest verifier and expected test list inline\nin `task_source.jsonl`. The catalog had no declaration or grader for the\nsource.\n\nDeclare the `task_source` config, pin the card's Apache-2.0 receipt,\nskip quarantined rows from `tasks.jsonl`, and run each task's setup\nscript from a private seed before removing the hidden test copy. The\nreleased test script grades the agent container with the pinned base\nverifier environment.\n\n---------\n\nCo-authored-by: penfeuer <penfeuer@users.noreply.github.com>",
+      "sha": "4700d71f9d9297d1847fd096f8235e7ca9757c15",
+      "url": "https://github.com/marin-community/marin/commit/4700d71f9d9297d1847fd096f8235e7ca9757c15",
+      "verification_reason": "valid",
+      "verified": true
+    },
+    {
+      "author": "penfever",
+      "author_name": "Ben Feuer",
+      "authored_at": "2026-12-24T18:05:13Z",
+      "committed_at": "2026-12-24T18:05:13Z",
+      "message": "[task_curation] Declare the six-gym SQLite repair tasks (#13840)\n\nsix-gym-sqlite ships 5,000 SQLite repair tasks with user issues,\nground-truth SQL and Python test cases over 13 pinned database\ntemplates. The catalog had no declaration or grader for the source.\n\nDeclare the train split with the CC BY-SA 4.0 card receipt and the MIT\nBIRD-Critic evaluator receipt, bake the pinned databases and evaluator\ninto the shared task image, and grade each agent's `solution.sql` with\nthe source's own test cases on a fresh database copy.\n\n---------\n\nCo-authored-by: penfeuer <penfeuer@users.noreply.github.com>",
+      "sha": "b2cb11e72d38cbdf201f95e40cbeaf97e07f0874",
+      "url": "https://github.com/marin-community/marin/commit/b2cb11e72d38cbdf201f95e40cbeaf97e07f0874",
+      "verification_reason": "valid",
+      "verified": true
+    }
+  ],
+  "source": "marin-community/marin",
+  "window": {
+    "end": "2026-12-25T00:00:00Z",
+    "start": "2026-12-24T00:00:00Z"
+  }
+}

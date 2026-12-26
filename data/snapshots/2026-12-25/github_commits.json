@@ -1,0 +1,219 @@
+{
+  "commit_count": 19,
+  "commits": [
+    {
+      "author": "penfever",
+      "author_name": "Ben Feuer",
+      "authored_at": "2026-12-25T21:20:13Z",
+      "committed_at": "2026-12-25T21:20:13Z",
+      "message": "[task_curation] Declare the UltraCyber shipped Harbor tasks (#13844)\n\nThe Atlas catalog had no declaration for harness-hub/UltraCyber. Its\npinned release ships 6,470 index rows, but only 149 have an executable\n`tasks_new/*.tar.gz` bundle; the rest name `runs/...` bundles that are\nabsent from the release.\n\nDeclare the source with its MIT receipt. Conversion normalizes the newer\npackage schema (healthchecks move into `environment.setup`,\nloopback-only allowlists become `no-network`, and separate verifiers\ninherit the agent image) and lowers each shipped archive with the Harbor\nimporter. Index rows without a shipped archive are rejected as\n`missing_bundle_archive`, leaving the 149 executable tasks.\n\n---------\n\nCo-authored-by: penfeuer <penfeuer@users.noreply.github.com>",
+      "sha": "5d9a82c1158756d5fab58b7550bfc9933a9a4b10",
+      "url": "https://github.com/marin-community/marin/commit/5d9a82c1158756d5fab58b7550bfc9933a9a4b10",
+      "verification_reason": "valid",
+      "verified": true
+    },
+    {
+      "author": "penfever",
+      "author_name": "Ben Feuer",
+      "authored_at": "2026-12-25T21:17:34Z",
+      "committed_at": "2026-12-25T21:17:34Z",
+      "message": "[task_curation] Declare #155 license-excluded sources (#13868)\n\nFive #155 sources declare non-commercial CC licenses on their pinned\ndataset cards, and two declare no license. None had an Atlas catalog\ndeclaration, so Atlas carried no license outcome for them.\n\nDeclare all seven with exact upstream pins, README SHA-256 license\nreceipts, and EXCLUDED_TAG. Atlas v2 Stage 1 license_check emits\nExcluded license-ban (rule F1) for ricdomolm:deepseek-synthetic,\nAlibaba-NLP:Open-DeepResearch, cyberagent:AdTEC, facebook:AdvancedIF,\nand OpenStellarTeam:Chinese-SimpleQA, and Excluded license-missing (rule\nF2) for artillerywu:DeepResearch-9K and ricdomolm:caselawqa-8k. The\nStage 1 receipts are in\ns3://marin-us-east-02a/marin/scratch/atlas-manager/155-repaired/results/w07-batch-l/atlas_v2.db.\nNone of the seven is selectable through runnable_sources().\n\nThe README receipt builder is shared with the three existing seed155\ndeclaration modules so the pinned dataset-card evidence shape has one\nowner.\n\nPart of #155\n\n---------\n\nCo-authored-by: penfeuer <penfeuer@users.noreply.github.com>",
+      "sha": "29a1e6115d1463a6453459032295159df1edf3dc",
+      "url": "https://github.com/marin-community/marin/commit/29a1e6115d1463a6453459032295159df1edf3dc",
+      "verification_reason": "valid",
+      "verified": true
+    },
+    {
+      "author": "penfever",
+      "author_name": "Ben Feuer",
+      "authored_at": "2026-12-25T16:07:49Z",
+      "committed_at": "2026-12-25T16:07:49Z",
+      "message": "[task_curation] Declare ready #155 CLI-Gym, Finance and ProgramGym pins (#13869)\n\nThe #155 repaired rollout produced three more ready sources, but the\ntask catalog had no runnable declarations for them. Declare each on its\npinned private `open-athena/seed155-*` canonical TaskSpec release:\n\n- `LiberCoders:CLI-Gym` (1,655 rows, full upstream training split; the\npin pins its SWE-smith Dockerfile bases to registry digests, moves\nDockerfile writes to read-only `/etc` bind mounts into runtime setup\ncommands, repairs the two broken Dockerfile control builders used by\nAtlas stage probes, and makes the CLI-Gym test runner propagate pytest\nexit status plus corruption guards)\n- `Nvidia:Nemotron-RL-Finance-Tool-Calling-v1` (90,307 rows, full\nupstream training split replacing the excluded Agentic-Finance cohort)\n- `ProgramGym:programgym-1648` (4 rows, the four native workspace cases\nproven by #155 across all eight teachers; the pin fits grader sandboxes\nto the Daytona per-sandbox limit and guards verifier wheel setup during\nthe build-env probe)\n\nEach source imports its pinned release via `PrebuiltCohort` with a\nrevision-bound license receipt. The catalog URL points at the upstream\ndataset while the configured dataset reference remains the private\npinned release. Producer provenance is pinned to #155 rollout repair\ncommit `2fb25f65da43e14e3d178d8a85cd5dcbf571c0e9` and\n`marin-community/marin-logbooks#155`. The catalog admits the\n`LiberCoders` and `ProgramGym` origins, and the shared pinned-release\ndeclaration builder now serves the #155 family modules. Tests: affected\nseed155 declaration and prebuilt tests.\n\n---------\n\nCo-authored-by: penfeuer <penfeuer@users.noreply.github.com>",
+      "sha": "5f7887bc051b0b6067397ee89cd7262aa83e5597",
+      "url": "https://github.com/marin-community/marin/commit/5f7887bc051b0b6067397ee89cd7262aa83e5597",
+      "verification_reason": "valid",
+      "verified": true
+    },
+    {
+      "author": "penfever",
+      "author_name": "Ben Feuer",
+      "authored_at": "2026-12-25T12:36:39Z",
+      "committed_at": "2026-12-25T12:36:39Z",
+      "message": "[rl] Fix Snowball Arm A checkpoint ref and task-set locks (#13866)\n\nAfter #13849 merged, two issues affected `main`:\n\n1. `ARM_A_CHECKPOINT_PATH` in\n`experiments/post_training/snowball_doom_ftpo.py` pointed to\n`s3://marin-rno2a/marin/checkpoints/snowball/packed-longctx-swap-262k-16node/2026.12.19.1/hf/step-654`,\nwhich was deleted during post-v0.2 S3 cleanup after mirroring the\nweights to Hugging Face.\n2. `experiments/post_training/rl_tests/test_task_set_standard.py` failed\non `main` because `snowball_doom_ftpo.py` and `snowball_rlvr.py`\nhardcoded unlocked Arm A task-set strings, `snowball_rlvr.py` passed a\nremoved `allow_remote_judge` keyword argument to `Preset`, and\n`snowball_rlvr_tasks.py` bypassed the standard `task_sets` selection\nbuilder route.\n\nPoint `ARM_A_CHECKPOINT_PATH` to\n`hf://open-athena/Marin-Snowball-67B-A2B-v0.2-SFT@d8bb05e65575df3270af16e842b883a6ec445ed7`\n(private mirror, SHA-256 verified against the S3 export prior to\ndeletion), wire `_ARM_A_MODEL` into the four Arm A Doom presets, and\nextend `adopt_snowball_checkpoint` to materialize\n`hf://<repo_id>@<revision>` lazily via\n`experiments.models.download_model` (rejecting `name` and `version`\noverrides on `hf://` refs).\n\nAdd checked-in definitions and content-hashed locks (`content_sha256`\nverified in-region on `s3://marin-us-east-02a`) for\n`arm-a-doom-math@2026.12.22.1`, `arm-a-doom-mixed@2026.12.22.2`, and\n`arm-a-rlvr@2026.12.22.1` under `experiments/post_training/task_sets/`.\nResolve all task-set and held-out references in `snowball_doom_ftpo.py`\nand `snowball_rlvr.py` via `task_set_ref()`, drop the stale\n`allow_remote_judge` argument from `snowball_rlvr.py`, share\n`CheckpointCliArgs` between the two entry points, and remove the\nstandalone `snowball_rlvr_tasks.py` script.\n\nGrepped `origin/main` across the repository for all three deleted S3\ncheckpoint prefixes (`packed-longctx-swap-262k-16node/2026.12.19.1`,\n`sftscale134/arm-a-doom-ftpo`, and `sftscale134/arm-a-rlvr`);\n`snowball_doom_ftpo.py:53` was the only remaining reference.\n\nFollow-up to #13849.\n\n---------\n\nCo-authored-by: penfeuer <penfeuer@users.noreply.github.com>",
+      "sha": "d906964e8d96793f309f0460d4b3f929f6b6b8a1",
+      "url": "https://github.com/marin-community/marin/commit/d906964e8d96793f309f0460d4b3f929f6b6b8a1",
+      "verification_reason": "valid",
+      "verified": true
+    },
+    {
+      "author": "penfever",
+      "author_name": "Ben Feuer",
+      "authored_at": "2026-12-25T11:49:08Z",
+      "committed_at": "2026-12-25T11:49:08Z",
+      "message": "[post_training] Add Snowball v0.2 Dr. Doom FTPO and multi-domain RLVR presets (#13849)\n\nAdds the Dr. Doom FTPO (`snowball_doom_ftpo.py`), multi-domain RLVR\n(`snowball_rlvr.py`), and task-set builder (`snowball_rlvr_tasks.py`)\npresets used to train Marin Snowball 67B-A2B v0.2\n(`open-athena/Marin-Snowball-67B-A2B-v0.2` @\n`a77a78b47c7d23932a3a042f0535d8bfc5afba19`) from Packed Snowball Arm A\nSFT (`experiments/post_training/snowball_sft.py`, already on `main`).\n\n## Summary\n- `experiments/post_training/snowball_doom_ftpo.py`: Stage 1\n`doom-math-16k` and Stage 2 `doom-mixed-16k` online FTPO presets (Step\n15 selected).\n- `experiments/post_training/snowball_rlvr.py`: 50-step multi-domain\nRLVR preset (`rlvr-long`) with the structure-closure sidecar (Step 40\nselected).\n- `experiments/post_training/snowball_rlvr_tasks.py`: Multi-domain task\nselection builder (`arm-a-rlvr@2026.12.22.1`).\n\n## Notes for promotion out of Draft\n- Preserved verbatim from the training branch for exact Snowball v0.2\nreproducibility.\n- Before marking ready for review, address\n`experiments/post_training/rl_tests/test_task_set_standard.py`\nlock-checkout compliance and deduplicate the shared CLI/resume helpers\nflagged by `./infra/pre-commit.py --review`.\n\nCo-authored-by: penfeuer <penfeuer@users.noreply.github.com>",
+      "sha": "4067c4880b51bbef3ccea3a61ba917a30c839ae6",
+      "url": "https://github.com/marin-community/marin/commit/4067c4880b51bbef3ccea3a61ba917a30c839ae6",
+      "verification_reason": "valid",
+      "verified": true
+    },
+    {
+      "author": "penfever",
+      "author_name": "Ben Feuer",
+      "authored_at": "2026-12-25T11:36:59Z",
+      "committed_at": "2026-12-25T11:36:59Z",
+      "message": "[task_curation] Declare the permissive SiliconGym hardware tasks (#13845)\n\nSiliconGym-Data combines hardware-design tasks whose licenses differ by\nfamily, including a custom-licensed NVDLA family. The catalog had no\ndeclaration for the data pack.\n\nDeclare the source with the permissive families (CodeV-R1, ChipSeek,\nOpenTitan, async_fifo, VeriThoughts, CorrectBench and EDAFlowQA) and\ndrop NVDLA at read. CodeV-R1 rows grade with the released equivalence\nmetadata, ChipSeek rows compile and simulate the released verification\ntestbench, CorrectBench rows run the candidate testbench against the\nreleased golden and mutant designs, EDAFlowQA rows require the exact\nreference JSON, and the remaining small families check syntax\ncompilation. Visible read-only source files are staged at the paths each\ntask prompt names.\n\n---------\n\nCo-authored-by: penfeuer <penfeuer@users.noreply.github.com>",
+      "sha": "279542e67911810bab68f63822ae627c9ec39337",
+      "url": "https://github.com/marin-community/marin/commit/279542e67911810bab68f63822ae627c9ec39337",
+      "verification_reason": "valid",
+      "verified": true
+    },
+    {
+      "author": "penfever",
+      "author_name": "Ben Feuer",
+      "authored_at": "2026-12-25T11:35:38Z",
+      "committed_at": "2026-12-25T11:35:38Z",
+      "message": "[task_curation] Declare the Spreadsheet-RL Excel training split (#13836)\n\nSpreadsheet-RL ships 5,925 ExcelForum editing tasks in\n`train_hermes.parquet` with input and target workbooks in a 1.2 GB\n`spreadsheets.zip` archive, and its reward recalculates an edited\nworkbook with LibreOffice before comparing answer ranges to the target\nworkbook. The catalog had no declaration or grader for the source.\n\nDeclare the training split, pin the card's CC BY-SA 4.0 receipt, read\neach row's workbook pair from the staged archive, and grade\n`/workspace/data.xlsx` with headless LibreOffice and openpyxl. The\nSpreadsheetBench evaluation splits are not read.\n\n---------\n\nCo-authored-by: penfeuer <penfeuer@users.noreply.github.com>",
+      "sha": "8ff44ae95811e6a8711034b364186012e7ef734a",
+      "url": "https://github.com/marin-community/marin/commit/8ff44ae95811e6a8711034b364186012e7ef734a",
+      "verification_reason": "valid",
+      "verified": true
+    },
+    {
+      "author": "penfever",
+      "author_name": "Ben Feuer",
+      "authored_at": "2026-12-25T00:47:17Z",
+      "committed_at": "2026-12-25T00:47:17Z",
+      "message": "[task_curation] Declare the permissive RTL RL pool rows (#13846)\n\nThe yil384 RTL single-RL pools repackage Verilog and Python rows from\nfive parent datasets whose terms differ by source. The catalog had no\ndeclaration for the release, and the two pools cannot be licensed as one\nblock.\n\nDeclare the source using only the permissively licensed parents:\ncodev_r1 (CC-BY-SA-4.0), verimm (CC-BY-4.0) and verithoughts (MIT).\nPython rows carry their source directly; the Verilog pool's source field\nis empty at this pin, so each row joins by the SHA-256 of its stripped\nreference RTL to the pinned rtl-verilog-sft provenance. Rows from\nvericoder and verireason_luna are rejected as `non_permissive_source` at\nconvert. Verilog rows are graded with a CodeV-R1-style equivalence\ntestbench in Icarus Verilog; Python rows replay the released 300-cycle\ngolden input/trace pairs.\n\n---------\n\nCo-authored-by: penfeuer <penfeuer@users.noreply.github.com>",
+      "sha": "e1110e2393a78599ffe205385ac3ddbd198328c6",
+      "url": "https://github.com/marin-community/marin/commit/e1110e2393a78599ffe205385ac3ddbd198328c6",
+      "verification_reason": "valid",
+      "verified": true
+    },
+    {
+      "author": "penfever",
+      "author_name": "Ben Feuer",
+      "authored_at": "2026-12-25T00:47:01Z",
+      "committed_at": "2026-12-25T00:47:01Z",
+      "message": "[task_curation] Declare repaired #155 systems, chemistry and tool-use sources (#13855)\n\nDeclare the repaired #155 systems, chemistry and tool-use rollout\nsources on their pinned private `open-athena/seed155-*` canonical\nTaskSpec releases:\n\n- `AI-Institute-BSC:SystemVerilog-RL-12k` (10,565 eligible rows; 1,337\nexcluded rows not included)\n- `sagawa:ZINC-canonicalized` (20,000 rows)\n- `TaskTrove:laion__toolscale-v4` (4,048 rows, repairing the live\nqc-drop cohort)\n- `TaskTrove:laion__nemotron-gym-instruction-following-citation-v2`\n(9,033 rows, repairing the live cohort)\n- `TaskTrove:laion__nemotron-gym-instruction-following-freeform-v2`\n(8,869 rows, repairing the live cohort)\n- `Nvidia:Nemotron-RL-Agentic-Conversational-Tool-Use-Seed-v1` (20,000\nrows)\n\nThe three TaskTrove entries are moved from `unconverted.py` to runnable\nrepaired declarations. Each source imports its pinned release via\n`PrebuiltCohort` with a revision-bound upstream license receipt. Tests:\n`test_seed155_tools.py`.\n\n---------\n\nCo-authored-by: penfeuer <penfeuer@users.noreply.github.com>",
+      "sha": "7b747f02337f47b047a4b784a52aa29a30a510a9",
+      "url": "https://github.com/marin-community/marin/commit/7b747f02337f47b047a4b784a52aa29a30a510a9",
+      "verification_reason": "valid",
+      "verified": true
+    },
+    {
+      "author": "penfever",
+      "author_name": "Ben Feuer",
+      "authored_at": "2026-12-25T00:37:30Z",
+      "committed_at": "2026-12-25T00:37:30Z",
+      "message": "[task_curation] Consolidate RTS Harbor contexts onto shared bases (#13814)\n\n`Zhongzhi1228/Recursive-Task-Synthesis` lowers 33,089 Harbor packages\ninto 26,147 distinct Docker build contexts, so building one Daytona\nsnapshot per context would exceed the account's snapshot quota. The\nsource's converter now compiles each package Dockerfile into a\ndigest-pinned shared base image plus a per-task setup overlay: `ENV`,\n`WORKDIR`, `RUN` and `COPY` replay at task start from `/setup_files`,\nand the machine shape is normalized to 2 CPU / 4096 MiB / 10240 MiB so\neach base image is one snapshot identity. Dockerfile steps that cannot\nreplay (multi-stage builds, `ARG`, copy flags, RUN flags, COPY heredoc\nsources, non-root users) defer as `harbor_feature` with their reason\nrather than excluding the source; the other Harbor cohorts keep their\nexisting lowering.\n\nThe overlay replays before the package's own `[environment].setup`\ncommand, the order Harbor runs them in: it builds the image, then runs\nsetup.\n\nThree replay details read the Dockerfile generically rather than\nfollowing the base image's own configuration, and are accepted limits of\nthis release:\n\n- The replay starts in `/`, so a Dockerfile that omits `WORKDIR` and\ninherits a base image's working directory replays from `/`.\n- `ENV` expansion reads the generic `PATH`, `PYTHONPATH` and `HOME`\ndefaults until the Dockerfile sets a variable, so a base image's own\n`PATH` entries do not survive expansion.\n- A replayed `RUN` executes under the task's network policy, so a\npackage that declares `agent_internet = false` and downloads during its\nbuild replays that step without network.\n\nThe shape is normalized rather than preserved because Shellbox names a\nsnapshot after its image and rounded resources: keeping per-package\nshapes would multiply the snapshot identities this consolidation exists\nto bound, so a package declaring more than 2 CPU / 4096 MiB / 10240 MiB\nis admitted at the cohort shape.\n\nIn-region conversion of the pinned release produces 32,216 converted\nrows (37,484 raw; 5,268 `harbor_feature` deferrals — the 4,395 existing\nimporter deferrals plus 873 overlay reasons, led by 260 `COPY\nDockerfile`, 260 COPY heredoc sources, 152 copy flags and 118\nmulti-stage builds). The retained rows carry 85 distinct digest-pinned\nimages and one machine shape, 85 snapshot identities instead of 26,147\nbuild contexts (the declaration records 85, still UNSAFE against the\nten-snapshot per-source threshold). Build admission retains 32,013\ntasks; Stages 1–6 ran on `cw-us-east-02a` and `runtime_check` recorded a\npass receipt with 28 controls tested, 3 no-op false positives and 7\ncontrol failures (4 external mirror/registry/timeout failures, 3 setup\nfailures), using declarative image builds for controls once the shared\naccount's 100-snapshot quota filled.\n\nThe overlay lowering stays separate from `lower_environment` and\nCalibForge's `compile_recipe` because those intentionally refuse\narbitrary shell, heredoc and COPY steps that this release requires; it\nreuses their Dockerfile parser, fixture COPY staging and deterministic\narchive packing. This follows the declaration in #13781.\n\n---------\n\nCo-authored-by: penfeuer <penfeuer@users.noreply.github.com>",
+      "sha": "450e0a7debeeedf7a5efb7c1bfbbceb1873a8331",
+      "url": "https://github.com/marin-community/marin/commit/450e0a7debeeedf7a5efb7c1bfbbceb1873a8331",
+      "verification_reason": "valid",
+      "verified": true
+    },
+    {
+      "author": "penfever",
+      "author_name": "Ben Feuer",
+      "authored_at": "2026-12-25T00:37:08Z",
+      "committed_at": "2026-12-25T00:37:08Z",
+      "message": "[task_curation] Declare repaired #155 diagram sources (#13854)\n\nDeclare the repaired #155 diagram and document-rendering rollout sources\non their pinned private `open-athena/seed155-*` canonical TaskSpec\nreleases:\n\n- `Praha-Labs:tikz-qwen4-datikz-422k` (20,000 rows)\n- `kyhe:spec-first-geometry-tikz` (16,242 rows)\n- `alea-institute:alea-web-svg` (20,000 rows)\n- `crawlshark:text-to-svg` (20,000 rows)\n- `ccore:ThreeJS-3D-Scenes-v2` (5,000 rows)\n- `piyushgupta53:english-to-latex-notation-sft` (20,000 rows)\n- `dattasid:draftforge-cad-engineering-drawings` (32 rows)\n- `vinod-anbalagan:chart-reasoning-verified` (32 rows)\n\nEach source imports its private pinned release via `PrebuiltCohort` with\na revision-bound upstream license receipt. Tests:\n`test_seed155_diagrams.py`.\n\n---------\n\nCo-authored-by: penfeuer <penfeuer@users.noreply.github.com>",
+      "sha": "35c7c835f87fe4d84e74780799acb0a97c8c144f",
+      "url": "https://github.com/marin-community/marin/commit/35c7c835f87fe4d84e74780799acb0a97c8c144f",
+      "verification_reason": "valid",
+      "verified": true
+    },
+    {
+      "author": "penfever",
+      "author_name": "Ben Feuer",
+      "authored_at": "2026-12-25T00:35:37Z",
+      "committed_at": "2026-12-25T00:35:37Z",
+      "message": "[task_curation] Pin the workplace cohort at its rehosted image (#13776)\n\nStacked on #13857.\n\n`Nvidia:Nemotron-RL-agent-workplace_assistant` previously pinned\n`open-athena/nemotron-workplace-prepared-images-20261125-b-v1`, whose\n1,064 rows named the private\n`ghcr.io/marin-community/rl-data-nemotron-workplace-b2fef8de` image\ntwice per row. An anonymous pull of that package answers HTTP 401, so\nevery trial admitted but stopped when its sandbox started.\n\n`datasets/workplace.py` now pins the republished cohort\n`open-athena/nemotron-workplace-prepared-images-20261222-crhf-v1@5e9c3bf645fe5f4c87ae4dddf1daa8ed00c6859d`\nthrough `import_canonical_prebuilt`; the package provides a canonical\n`task_spec` column rather than the lowered column `import_prebuilt`\nreads. The 1,064 rows differ only in the image string, which now points\nat the rebuilt private\n`cr.hf.co/open-athena/nemotron-workplace-assistant` image from the\ncohort's frozen context `b2fef8de` (Dockerfile `b5e90a65`) on the pinned\n`iris-task` base. No task text, resource, grader, machine shape or\nbudget changed.\n\nThe stack includes #13857 because all 1,064 rows carry `grader.timeout =\nnull`, which the current schema rejects without the null-default change.\n\nCo-authored-by: penfeuer <penfeuer@users.noreply.github.com>",
+      "sha": "39395293853c7683b652279575d3430a58d54712",
+      "url": "https://github.com/marin-community/marin/commit/39395293853c7683b652279575d3430a58d54712",
+      "verification_reason": "valid",
+      "verified": true
+    },
+    {
+      "author": "penfever",
+      "author_name": "Ben Feuer",
+      "authored_at": "2026-12-25T00:33:34Z",
+      "committed_at": "2026-12-25T00:33:34Z",
+      "message": "[taskcompendium] Take the schema default for null grader fields (#13857)\n\nPublished payloads from a sibling publisher serialize unset grader\nfields as explicit nulls. Previously, a current-version payload carrying\na null on a non-nullable grader field, such as `grader.timeout: null`,\nfailed validation even though the field has a schema default.\n\n`upgrade_task_payload` now drops such nulls on script-grader fields\nwhose declared type cannot hold null for every schema version, so each\ndropped field takes its schema default. Nullable fields keep their\nnulls: `answer_path: null` still means a grader that reads no answer\nfile. Non-null values on unknown fields still fail validation.\n\n---------\n\nCo-authored-by: penfeuer <penfeuer@users.noreply.github.com>",
+      "sha": "03e2bc92650fc73282140d51053c16b3787d0b22",
+      "url": "https://github.com/marin-community/marin/commit/03e2bc92650fc73282140d51053c16b3787d0b22",
+      "verification_reason": "valid",
+      "verified": true
+    },
+    {
+      "author": "penfever",
+      "author_name": "Ben Feuer",
+      "authored_at": "2026-12-25T00:28:34Z",
+      "committed_at": "2026-12-25T00:28:34Z",
+      "message": "[task_curation] Declare repaired #155 Lean and math sources (#13853)\n\nDeclare the repaired #155 Lean and math rollout sources on their pinned\nprivate `open-athena/seed155-*` canonical TaskSpec releases:\n\n- `GoedelLM:RL_dataset_V2/lean4_completion` (19,969 rows)\n- `GoedelLM:RL_dataset_V2/lean4_revision` (19,971 rows)\n- `PrincetonPLI:Goedel-Prover-V3-train/v3-repaired` (209 rows)\n- `marcusm117:ProofNet-Verified@fuzzed` (69 rows)\n- `project-numina:Kimina-Prover-Promptset` (19,789 rows)\n- `ByteDance-Seed:BeyondAIME@fuzzed` (56 rows)\n- `Tiger-lab:WebInstruct-verified` (19,881 rows)\n\nEach source imports its private pinned release via `PrebuiltCohort` and\ncarries a revision-bound license receipt. The old `lean/goedel.py`\nconversion declaration is replaced by the repaired canonical pin.\nExcluded Lean rows and older Kimina attempts are not included. Tests:\n`test_seed155_lean_math.py`.\n\n---------\n\nCo-authored-by: penfeuer <penfeuer@users.noreply.github.com>",
+      "sha": "6b0e3850d72e7ad572ab97fe4d31fda27cf22d68",
+      "url": "https://github.com/marin-community/marin/commit/6b0e3850d72e7ad572ab97fe4d31fda27cf22d68",
+      "verification_reason": "valid",
+      "verified": true
+    },
+    {
+      "author": "penfever",
+      "author_name": "Ben Feuer",
+      "authored_at": "2026-12-25T00:25:57Z",
+      "committed_at": "2026-12-25T00:25:57Z",
+      "message": "Pin FACET-Terminal onto its consolidated shared-base cohort (#13833)\n\nFACET-Terminal-Tasks-6k previously pinned 6,010 private\nghcr.io/marin-community/atlas-facet runtime images that answer anonymous\nand Daytona pulls with HTTP 401. A measurement of the prepared cohort\nfound 6,010 distinct images built from 4,010 embedded Dockerfiles, all\nstarting from ubuntu:22.04, with each task's full build context already\nin its verifier resources.\n\nThe cohort now pins one public digest image,\ncr.hf.co/open-athena/facet-terminal-base@sha256:f8094bc50f643efc04935a4bc01e4050c7e117cfaefc6653c8215aa876f7762f,\na digest-identical copy of ubuntu:22.04, and stages each task's original\nDockerfile COPY/RUN/ENV/WORKDIR steps as a per-task /setup_files\noverlay. The republished canonical release is\nopen-athena/facet-terminal-tasks-6k-prepared-images-20261224-shared-base-v1@9819ae58eaf128a048c761818e1d6a1c03e387ab:\n6,010 rows, schema 0.31, with the legacy 0.30-only\nexecution_requirements and integrity_contract fields dropped (their\nmachine and timeout values remain in task.toml) and every task_sha256\nrecomputed.\n\nAnonymous and Hugging Face credential manifest pulls return 200 with the\npinned digest, and the Daytona data account created a sandbox from the\nimage. The declaration reads the release through\nimport_canonical_prebuilt and binds the upstream Apache-2.0 receipt at\nthe new pin. Atlas v2 Stages 1-6 clear through runtime_check (6,010\ntasks, 0 rejected, 0 duplicates, 0 build_env drops, 32 controls tested,\n0 false positives); READY_FOR_QC DB:\ns3://marin-us-east-02a/marin/scratch/atlas-manager/rehost-facet/results-20261224T0949/facet01/atlas_v2.db.\nThe preparation report is\ns3://marin-us-east-02a/marin/scratch/atlas-manager/rehost-facet/build-20261224.json.\n\n---------\n\nCo-authored-by: Marin Agent <agent@marin.local>",
+      "sha": "ad66d839777fec6460efba02d9c6acbc33056a99",
+      "url": "https://github.com/marin-community/marin/commit/ad66d839777fec6460efba02d9c6acbc33056a99",
+      "verification_reason": "valid",
+      "verified": true
+    },
+    {
+      "author": "penfever",
+      "author_name": "Ben Feuer",
+      "authored_at": "2026-12-25T00:22:14Z",
+      "committed_at": "2026-12-25T00:22:14Z",
+      "message": "[task_curation] Drop multifile hidden tests that fail collection on empty /app (#13798)\n\n`TaskTrove:DCAgent__exp_rpt_multifile-v3` hidden tests fail collection\non an empty `/app` workspace, so\nthe no-op control cannot score them and triage records trusted-code\ninfra failures. This branch drops\nthe defective rows as reviewed source defects, fixes candidate-module\ndiscovery for `app/<module>.py`\npaths, and validates compiled hidden pytest files.\n\nWhat changed:\n\n- `SOURCE_DEFECTS` drops 107 multifile rows: the original\n`multifile-0776` instruction/import\ncontradiction, 54 rows with module-level collection assert/exit/fail or\nmissing grader packages,\nand 59 rows whose hidden tests fail at the real\n`/tests/test_multifile.py` path depth (including\n`multifile-3245`, whose `TESTS_DIR.parents[1]` raises `IndexError: 1`).\n- `public_candidate_modules` recognizes `app/core.py` (no leading\nslash), adding `core` and\n  `app.core` for the eight prompts that spell the module path that way.\n- `_validated_test_file` runs `compile()` after `ast.parse()`, rejecting\nmalformed hidden test files\n  as `unsupported_variant` (7 rows); recipe version bumped from 6 to 10.\n- Tests cover the compile rejection, `app/core.py` candidate discovery,\nand a representative defect\n  conversion.\n\nValidation:\n\n- `uv run pytest -o addopts=''\nexperiments/post_training/task_curation/tests/test_tasktrove_archives.py\nexperiments/post_training/task_curation/tests/test_tasktrove_source_defects.py\n-q` — 18 passed.\n- `./infra/pre-commit.py --changed-files --fix` — OK.\n- `./infra/pre-commit.py --review --calling-agent=claude` — 3 findings\naddressed in follow-up.\n- Stage wave `/benfeuer/atlas-drifted-clear-wave04` on Iris,\n`cw-us-east-02a`, canonical\n`submit-wave`, `--stop-after runtime_check`, judge `v6-rno1`: succeeded,\n`done=2, failed=0`.\n`TaskTrove:DCAgent__exp_rpt_multifile-v3` converted 4,728 rows (1\n`null_grader`, 107\n`reviewed_defect`, 7 `unsupported_variant`) and passed 32/32 runtime\ncontrols;\n`TaskTrove:DCAgent__exp_rpt_curriculum-easy` retained its valid 32/32\nruntime controls.\n\nFinal DB:\n`s3://marin-us-east-02a/marin/scratch/atlas-manager/drifted-4/results-clear04/clear01/atlas_v2.db`\nStorage root:\n`s3://marin-us-east-02a/marin/scratch/atlas-manager/drifted-4/storage`\n\n---------\n\nCo-authored-by: penfeuer <penfeuer@users.noreply.github.com>",
+      "sha": "410b1e60692346012e9f2d0c5a88bced541b9771",
+      "url": "https://github.com/marin-community/marin/commit/410b1e60692346012e9f2d0c5a88bced541b9771",
+      "verification_reason": "valid",
+      "verified": true
+    },
+    {
+      "author": "penfever",
+      "author_name": "Ben Feuer",
+      "authored_at": "2026-12-25T00:19:53Z",
+      "committed_at": "2026-12-25T00:19:53Z",
+      "message": "[task_curation] Declare the RetroEnv-Curated retrosynthesis training split (#13837)\n\nRetroEnv-Curated ships 13,200 public retrosynthesis training tasks with\na target SMILES, depth budget and stock identity, and a deterministic\nroute verifier over frozen stock and reaction-library assets. The\ncatalog had no declaration or grader for the source.\n\nDeclare the public training split, pin the card's CC BY 4.0 receipt and\nthe stock, template and reaction-metadata digests in the shared task\nimage, and validate each proposed route step with RDKit against a\nshipped reaction template before checking the target, depth budget,\nfrozen stock, excluded-stock and forbidden reaction-class constraints.\nAll 13,200 train rows are retained; validation, held-out and test splits\nare not read.\n\n---------\n\nCo-authored-by: penfeuer <penfeuer@users.noreply.github.com>",
+      "sha": "ffea9de357ef243e46b0c664eeef6de851224b28",
+      "url": "https://github.com/marin-community/marin/commit/ffea9de357ef243e46b0c664eeef6de851224b28",
+      "verification_reason": "valid",
+      "verified": true
+    },
+    {
+      "author": "penfever",
+      "author_name": "Ben Feuer",
+      "authored_at": "2026-12-25T00:19:04Z",
+      "committed_at": "2026-12-25T00:19:04Z",
+      "message": "[task_curation] Declare the OfficeRL-500 Office-editing tasks (#13835)\n\nOfficeRL-500 ships 525 synthetic Word, Excel and PowerPoint editing\ntasks whose initial documents live in a base64 metadata column and whose\nreward comes from the OfficeRL-Rules OOXML scorer. The catalog had no\ndeclaration or grader for the source, and the scorer was only reachable\nthrough ad hoc scripts.\n\nDeclare the training split, pin the card's CC BY 4.0 receipt, and stage\neach row's seed document under `/seeds` with a setup copy into\n`/workspace`. The task image installs LibreOffice and the Office Python\nlibraries, and `officerl_grade.py` grades the edited document with the\nOfficeRL-Rules engine pinned to a GitHub commit. The validation parquet\nis not read.\n\n---------\n\nCo-authored-by: penfeuer <penfeuer@users.noreply.github.com>",
+      "sha": "c95427c5ed9a498b1051131c126800368a2e07b7",
+      "url": "https://github.com/marin-community/marin/commit/c95427c5ed9a498b1051131c126800368a2e07b7",
+      "verification_reason": "valid",
+      "verified": true
+    },
+    {
+      "author": "penfever",
+      "author_name": "Ben Feuer",
+      "authored_at": "2026-12-25T00:18:31Z",
+      "committed_at": "2026-12-25T00:18:31Z",
+      "message": "[task_curation] Declare the Litmus Bench v0.3 training split (#13834)\n\nLitmus Bench v0.3 carries the v0.2 short-answer chemistry questions in a\nflat NeMo row layout and adds 47,217 Tier 7 retrosynthesis rows that\nneed the BioNeMo-SynClaw environment. The catalog had no declaration for\nthis release.\n\nDeclare the train split with the card's pinned CC-BY-SA-4.0 and\nOpenMDW-1.1 receipt. The converter normalizes each flat row (`messages`,\nJSON `task_config`) into the existing v0.2 NeMo request layout and\nreuses the pinned litmus scorer and v0.2 grading policy, so\ncomputed-descriptor rows are graded with the same extractor and\ntolerance rules. Retrosynthesis rows and rows with unsupported answer\ntypes or tolerances are rejected into the conversion rejections; the\nvalidation/test split is not read.\n\n---------\n\nCo-authored-by: penfeuer <penfeuer@users.noreply.github.com>",
+      "sha": "25f5bd18a74304cc3370e3af6ac75f71b7b788bb",
+      "url": "https://github.com/marin-community/marin/commit/25f5bd18a74304cc3370e3af6ac75f71b7b788bb",
+      "verification_reason": "valid",
+      "verified": true
+    }
+  ],
+  "source": "marin-community/marin",
+  "window": {
+    "end": "2026-12-26T00:00:00Z",
+    "start": "2026-12-25T00:00:00Z"
+  }
+}

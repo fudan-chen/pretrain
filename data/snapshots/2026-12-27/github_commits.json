@@ -1,0 +1,32 @@
+{
+  "commit_count": 2,
+  "commits": [
+    {
+      "author": "dlwh",
+      "author_name": "David Hall",
+      "authored_at": "2026-12-27T04:56:44Z",
+      "committed_at": "2026-12-27T04:56:44Z",
+      "message": "[ci] Exercise Native Llama training and resume without installing Haliax (#13629)\n\nCI previously exercised Native Llama only with `marin-haliax` installed.\nRun a two-device training and resume check without Haliax before the\nfirst Levanter unit shard installs its test dependencies. Changes to the\ncheck itself also select that shard.\n\nCompare fused loss with dense next-token probabilities and microbatch\ngradients with the full batch. Apply Adam and verify that restoring the\ncheckpoint preserves values, shardings and loss. The general CLI and\nTrainer still require Haliax.\n\nStacked on #13634.",
+      "sha": "f10d4b1f35a6144d24780d51d8174077c7147f42",
+      "url": "https://github.com/marin-community/marin/commit/f10d4b1f35a6144d24780d51d8174077c7147f42",
+      "verification_reason": "valid",
+      "verified": true
+    },
+    {
+      "author": "penfever",
+      "author_name": "Ben Feuer",
+      "authored_at": "2026-12-27T00:27:10Z",
+      "committed_at": "2026-12-27T00:27:10Z",
+      "message": "[taskcompendium] Grade a script grader's captured answer file (#13918)\n\nA task whose prompt says the verifier reads `/app/answer.txt` should be\ngraded on that file. Previously\na `ScriptGrader` with an `answer_path` staged the final assistant\nmessage at that path, overwriting the\nfile the agent wrote: a compliant file followed by \"Saved to\n`/app/answer.txt`\" scored 0, and an answer\ntyped only in chat scored 1. The two Nemotron-Gym IF v2 sources exposed\nit as a teacher-ranking artifact\n(marin-community/marin#13913).\n\n`_answer_files` now stages the attempt's captured file at `answer_path`\nwhen one exists, and falls back\nto the extracted conversation answer only otherwise. A missing captured\nfile with an ungradeable final\nmessage still fails closed as `SUBMISSION_FAILURE` with reward 0.\nCapturing still depends on the task\ndeclaring the answer path in `output_paths`; the IF v2 releases declare\nit for every row.\n\nRegrading the two sources in-region (cw-rno2a,\n`/benfeuer/fix13913-regrade`) and scoring each rollout's\nreconstructed `/app/answer.txt` with its own verifier moves the pass\nrate from 0.165 to 0.894 on freeform\n(45,129 rows; 93.0% have a reconstructed file) and from 0.491 to 0.802\non citation (45,996 rows; 96.5%).\n31,524 freeform and 13,567 citation rows move from recorded fail to file\npass; 8 and 175 move the other\nway. The fixed selector chose the captured file on every row that had\none.\n\nScope. No in-repo converter is affected: every source that sets a\nnon-None `answer_path`\n(`reasoning_gym`, `nemotron_ultra`, `structeval`, `lean/proofs`,\n`skyrl/{code,ifeval}`,\n`leetcode_dataset`, `acecode_89k`, `ifbench`, `pdbthink_rl`,\n`terminus_pivot`, `tasktrove/calendar`, and\nthe evalchemy importers) declares a conversation answer and captures no\nfile at that path. Sources with\n`answer_path=None` already grade agent files. The affected population is\nprebuilt pinned TaskSpec\nreleases whose upstream prompts keep the file contract and whose\n`output_paths` declare the answer path;\nthe IF v2 pair is the measured instance. `tasktrove/harbor_export.py`\nalready adds that file-delivery\nwording and exports the answer path for Harbor.\n\nThe citation marker mismatch (`[ref:N]` versus `<ref:N>`, `{ref:N}`,\n`<<N>>`, `(ref N)`, `(Part N)`) is\nnot changed here: each task's preamble and `verifier.py` needles live in\nthe pinned release. Accepting an\nequivalent marker would raise the answer-file citation rate from 0.802\nto at most 0.892 and belongs to a\nrepaired TaskSpec release.\n\nFixes #13913\n\nCo-authored-by: penfeuer <penfeuer@users.noreply.github.com>",
+      "sha": "e69c78af835e3ab57a4b418940f38870b2809df6",
+      "url": "https://github.com/marin-community/marin/commit/e69c78af835e3ab57a4b418940f38870b2809df6",
+      "verification_reason": "valid",
+      "verified": true
+    }
+  ],
+  "source": "marin-community/marin",
+  "window": {
+    "end": "2026-12-28T00:00:00Z",
+    "start": "2026-12-27T00:00:00Z"
+  }
+}

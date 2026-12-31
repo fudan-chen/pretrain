@@ -1,0 +1,87 @@
+{
+  "commit_count": 7,
+  "commits": [
+    {
+      "author": "Calvin-Xu",
+      "author_name": "Calvin Xu",
+      "authored_at": "2026-12-30T22:19:44Z",
+      "committed_at": "2026-12-30T22:19:44Z",
+      "message": "[export] Ignore reference generation configs from another vocabulary (#11908)\n\nAn HF export without explicit generation settings now keeps the\nreference checkpoint's `generation_config.json` only when the exported\ntokenizer gives every token of the reference checkpoint's tokenizer the\nsame id: the reference tokenizer itself, or one padded or extended from\nit. Otherwise the export writes what it writes without a reference: stop\ntokens from the exported tokenizer and chat template, BOS from the\ntokenizer, and sampling fields from the caller's defaults.\n\nSince #10906, every export without explicit settings copied the\nreference config, whose ids index the reference's vocabulary. Most Marin\nmodels use the reference checkpoint only as an architecture template and\ntrain with the Marin tokenizer, which has the Llama 3 vocabulary. Qwen3\nexports failed the vocabulary check with `eos_token_id 151643 is outside\nthe tokenizer vocabulary [0, 128256)`, from `Qwen/Qwen3-0.6B`'s ids.\nLlama exports passed it with `NousResearch/Llama-2-7b-hf`'s config:\n`eos_token_id: [2, 128001, 128008, 128009]`, `bos_token_id: 1`,\n`pad_token_id: 32000`, `temperature: 0.9`, and `top_p: 0.6`. Ids 1, 2,\nand 32000 are `\"`, `#`, and `utility` in the Llama 3 vocabulary, so vLLM\nand `transformers` generation stop at the first `#`. The Mistral,\nMixtral, and Apertus references carry the same Llama 2 ids.\n\nThe check compares whole vocabularies, so it also covers ids in fields\nsuch as `suppress_tokens`, and a tokenizer padded to the model's\nvocabulary keeps the reference config. The reference's `tokenizer.json`\nis read the same way as its generation config, from object storage or\nthe pinned Hub revision, and a reference without one gets the derived\nconfig instead of failing the export. The reference is read before the\nexport writes anything, so an export into the reference's own directory\ncompares against its original tokenizer.\n\nCheckpoints exported since #10906 from an affected reference still carry\nthe wrong ids. One used as `initialize_from_hf` passes them on, because\nthey index the same vocabulary, so re-exporting it needs\n`hf_generation_eos_token_ids` or an explicit generation config.\n\n---------\n\nCo-authored-by: loom <claude-max-1@openathena.ai>\nCo-authored-by: Rafal Wojdyla <ravwojdyla@gmail.com>",
+      "sha": "90bb009badace6b880b38d8c52a88cebf261c101",
+      "url": "https://github.com/marin-community/marin/commit/90bb009badace6b880b38d8c52a88cebf261c101",
+      "verification_reason": "valid",
+      "verified": true
+    },
+    {
+      "author": "XiaoyuanWang111",
+      "author_name": "Xiaoyuan Wang",
+      "authored_at": "2026-12-30T20:54:05Z",
+      "committed_at": "2026-12-30T20:54:05Z",
+      "message": "[zephyr] Keep nested keys and floats when writers infer the schema (#13043)\n\n`write_parquet_file` and `write_vortex_file` called without a schema\nshould write every row unchanged, widening the inferred schema when a\nlater row adds a field or needs a wider type, as #5142 introduced and\n#9820 extended to top-level keys inside a batch. Previously the schema\ncame from the first 8-row micro-batch and widened only when\n`pa.Table.from_pylist` raised under it or a row added a top-level key.\nOn pyarrow 23, `from_pylist` raises in neither of two narrower-schema\ncases, so rows were written changed with no error: a float under a\ncolumn inferred as int64 was truncated toward zero (0.5 became 0 and\n-2.75 became -2; #9711 noted this as a separate correctness fix), and a\nkey missing from an inferred struct type was dropped, including inside a\nlist of structs. Whether a value survived depended on whether a row\ncarrying it fell in the first micro-batch.\n\nThis loses real data in datakit normalize, which writes with\n`output_schema=None` unless the caller passes one. For the registered\nbiocorpus source, whose `annotations` dict has record-dependent keys,\nnormalize on `main` dropped nested keys (`annotations.function`,\n`catalytic_activity`, `subcellular_location`, `pathway` and others) from\n31,800 of the 330,327 rows of `data/biocorpus_part_00.jsonl.zst` written\nas one shard, and from 21,052 rows when the same file was split into 28\nshards, all 28 affected. The dropped strings also appear in each row's\n`text`, so the tokenized text is unchanged; the loss is in the\nnormalized metadata columns. The chat transforms pass an explicit schema\nand are not affected.\n\nEach micro-batch's inferred type is now unified into the running schema\nwith `promote_options=\"permissive\"` before the batch is converted, so\nthe conversion runs under a schema that holds every field and type in\nthe batch: an int column that receives a float becomes double, as\n`from_pylist` infers for `[1, 0.5]`, and a struct gains the new field.\nBatch types already merged are cached, so most batches add only a\n`pa.infer_type` pass. Int vs string still raises, and an explicit schema\nis still a contract that is not widened. With this change normalize\nwrites all 330,327 rows of that file unchanged.\n\nThe file schema is fixed when the first table is written (64 MiB of\nbuffered rows by default). A nested key or wider type that first appears\nafter that now raises, as a new top-level key already does, instead of\nbeing dropped or truncated. With biocorpus's 64 source files routed into\n27 shards as normalize does, the latest first appearance of any key path\nin a shard is row 22,358, while the first flush comes after about 29,000\nrows, so the current shards write without error. The rarest key path,\n`sequences.dna_genomic` (4,952 of 21,138,120 rows), would first appear\nafter the flush in about 0.1% of shards, so a different shard count\nwould give a failing shard in about 3% of cases. Passing an explicit\nschema avoids both the failure and the inference.\n\nThe inference costs CPU on the no-schema path only. Writing 200,000\nsynthetic rows with `write_parquet_file` took 14.2 to 14.6 µs per row on\n`main` and 18.0 with this change for uniform flat rows, and 28.9 to 29.9\nagainst 41.5 to 42.1 µs per row for biocorpus-like rows with an\noptional-key struct, where `main` dropped keys from 26,150 rows.\n\n---------\n\nCo-authored-by: Xiaoyuan Wang <174581044+XiaoyuanWang111@users.noreply.github.com>\nCo-authored-by: Rafal Wojdyla <ravwojdyla@gmail.com>",
+      "sha": "a9e370a0e9b5387d62db5ef94c296e5eff354b26",
+      "url": "https://github.com/marin-community/marin/commit/a9e370a0e9b5387d62db5ef94c296e5eff354b26",
+      "verification_reason": "valid",
+      "verified": true
+    },
+    {
+      "author": "loom-oa-dev[bot]",
+      "author_name": "loom-oa-dev[bot]",
+      "authored_at": "2026-12-30T19:31:39Z",
+      "committed_at": "2026-12-30T19:31:39Z",
+      "message": "[iris] Keep cancelled tasks terminal during reconciliation (#12890)\n\nCancelled Iris tasks now stay cancelled, even if a stale update says\n`RUNNING`.\n\nIn the [Zephyr\nincident](https://github.com/marin-community/marin/issues/12879#issuecomment-7845236195),\na stale `RUNNING` update overwrote the result of `CancelJob`. Iris kept\nthe cancelled pods in its desired set.\n\n## When reconciliation finishes a job\n\n| Job | What Iris does |\n| --- | --- |\n| Finished job | Discards the remaining placements, timeouts, capacity\nrequests and preemptions for that job. |\n| Other active jobs | Continues processing them in the same tick. |\n| Replacement with the same name | Evaluates it on the next tick with\nits own resource requirements and timeout. |\n\n## How Iris protects cancellation\n\nIris now commits task observations before autoscaling.\n\n1. Iris calculates task transitions from a database snapshot.\n2. Under the write lock, Iris checks for commits since the snapshot. If\nthe database changed, Iris recalculates the transitions with a fresh\ntimestamp.\n3. Iris commits the transitions and counts each transport event and\naccepted build failure once.\n\n## Write cost\n\nUnchanged observations need no write transaction. A tick with both task\ntransitions and scheduling writes needs two. Kubernetes drains its\ndispatch queue in a separate transaction.\n\nPart of #12879\n\n---------\n\nCo-authored-by: Rafal Wojdyla <ravwojdyla@gmail.com>",
+      "sha": "413778612994b1d56bade4c1388ac70ff96418a4",
+      "url": "https://github.com/marin-community/marin/commit/413778612994b1d56bade4c1388ac70ff96418a4",
+      "verification_reason": "valid",
+      "verified": true
+    },
+    {
+      "author": "dlwh",
+      "author_name": "David Hall",
+      "authored_at": "2026-12-30T05:29:27Z",
+      "committed_at": "2026-12-30T05:29:27Z",
+      "message": "[levanter] Prepare Snowball expert routes for replay (#12042)\n\nPrepare Snowball expert IDs and a mask covering positions with recorded\nroutes. Validate the capture shape and the range and uniqueness of\nrecorded\nexpert IDs on the host.\n\nWeight the reported drop fraction by valid expert assignments.\nPreviously,\nmicrobatches with different amounts of padding counted equally. The\nmetric\nnow sums drops and valid assignments separately across microbatches.\n\nThe metric counts valid positions on the original named axes. Dispatch\nuses\nthe same nonnegative segment ID rule on its sharded mask, so reporting\ndoesn't need a second conversion of the attention mask.\n\n---------\n\nCo-authored-by: loom <claude-max-1@openathena.ai>",
+      "sha": "00b419674e0bab891873c2ade2307381966bd830",
+      "url": "https://github.com/marin-community/marin/commit/00b419674e0bab891873c2ade2307381966bd830",
+      "verification_reason": "valid",
+      "verified": true
+    },
+    {
+      "author": "dlwh",
+      "author_name": "David Hall",
+      "authored_at": "2026-12-30T05:07:20Z",
+      "committed_at": "2026-12-30T05:07:20Z",
+      "message": "[levanter] Run Adam and training metrics without Haliax (#13636)\n\nBuild Levanter’s Adam optimizer with weight decay in the Native Llama\ncheck. Weight selection and skipped updates use the same array predicate\nas TrainerState. The optional block RMS transform still uses Haliax.\n\nMove named-axis resolution to tree statistics so the tracker can use one\ntiled JAX histogram for both kinds of arrays. The named test checks\ncounts and edges against JAX after resolving the logical mapping.\n\nAll 89 focused optimizer and tracker tests passed on four CPU devices\nand [on Iris](https://iris.oa.dev/#/job/%2Fdlwh%2Flevanter-adam-dec18).\nThe two-device clean environment also trained and resumed with\nAdamConfig.\n\nThe broader local run reached its time limit with 1,155 passes. One MoE\ntest exceeded the local 60-second per-test budget. All nine tests in\nthat [module passed on\nIris](https://iris.oa.dev/#/job/%2Fdlwh%2Fadam-moe-retry-dec18).\n\nStacked on #13635.",
+      "sha": "2538358f72444ee66c600baf720ccb8ae76c71f2",
+      "url": "https://github.com/marin-community/marin/commit/2538358f72444ee66c600baf720ccb8ae76c71f2",
+      "verification_reason": "valid",
+      "verified": true
+    },
+    {
+      "author": "dlwh",
+      "author_name": "David Hall",
+      "authored_at": "2026-12-30T03:28:30Z",
+      "committed_at": "2026-12-30T03:28:30Z",
+      "message": "[eval] Run one timed agent benchmark per server in January (#14015)\n\nThe January draft inherited a limit of two concurrent agent benchmarks\nper server. In the [Big Mochi\ncomparison](https://github.com/marin-community/marin/issues/13731#issuecomment-7924960888),\nsharing a server with Terminal-Bench slowed generation and increased\ndeadline hits on OT-TBLite and SWE-bench Multilingual.\n\nRun one agent benchmark at a time per server in `marin-2027-01-11`. Each\nbenchmark keeps its task concurrency and deadlines. Up to four chat\nbenchmarks can still run at a time on a separate server.\n\nThis builds on #14014 and moves the scheduling change out of #14004 to\npreserve the December policy.\n\nPart of #14013",
+      "sha": "55a38793881c52979e5861b29f54cb0bcf110404",
+      "url": "https://github.com/marin-community/marin/commit/55a38793881c52979e5861b29f54cb0bcf110404",
+      "verification_reason": "valid",
+      "verified": true
+    },
+    {
+      "author": "chrismc91",
+      "author_name": "chris",
+      "authored_at": "2026-12-30T03:28:30Z",
+      "committed_at": "2026-12-30T03:28:30Z",
+      "message": "[evals] Start the January 11 eval policy from December 10 settings (#14014)\n\nThis adds `marin-2027-01-11` as the working draft for the January 11\neval release. It starts with the same 14 baselines, 23 benchmarks and\nsettings as December 10.\n\nChanges like the scheduling update in #14004 can now target the January\npolicy without changing December’s definition.\n\nPart of #14013",
+      "sha": "c6cb334aeb6f580a2e2c83224ce6394ee8993f1a",
+      "url": "https://github.com/marin-community/marin/commit/c6cb334aeb6f580a2e2c83224ce6394ee8993f1a",
+      "verification_reason": "valid",
+      "verified": true
+    }
+  ],
+  "source": "marin-community/marin",
+  "window": {
+    "end": "2026-12-31T00:00:00Z",
+    "start": "2026-12-30T00:00:00Z"
+  }
+}

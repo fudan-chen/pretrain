@@ -1,0 +1,219 @@
+{
+  "commit_count": 19,
+  "commits": [
+    {
+      "author": "dlwh",
+      "author_name": "David Hall",
+      "authored_at": "2027-01-01T21:41:06Z",
+      "committed_at": "2027-01-01T21:41:06Z",
+      "message": "[levanter] Run Trainer on JAX arrays without Haliax (#13936)\n\nThe base Levanter install could update TrainerState, but importing\nTrainer pulled in Haliax through data loading and diagnostics.\n\nPass `layout=config.array_layout` to use the same explicit JAX sharding\nwith or without the named extra. With no layout argument, a base install\nuses this array layout and a named install keeps its existing mappings.\nNamed models can also require explicit mesh axes, so the mesh axis type\nalone cannot select the training layout.\n\nThe two-device Native Llama check now trains, evaluates, restores the\nmodel and optimizer with their shardings, and takes another step.\nNamed model quantization and the training CLI still require Haliax.\n\nStacked on #13715.",
+      "sha": "f9540c409a1f71bd27caf9a9253a49cbc1282c84",
+      "url": "https://github.com/marin-community/marin/commit/f9540c409a1f71bd27caf9a9253a49cbc1282c84",
+      "verification_reason": "valid",
+      "verified": true
+    },
+    {
+      "author": "dlwh",
+      "author_name": "David Hall",
+      "authored_at": "2027-01-01T19:57:30Z",
+      "committed_at": "2027-01-01T19:57:30Z",
+      "message": "[levanter] Serve rollouts through the vLLM Rust gRPC API (#12044)\n\nLevanter now accepts unary Generate and server-streaming GenerateStream\ncalls from clients built against the [Rust vLLM\nschema](https://github.com/marin-community/vllm/blob/ea031fb0a6d6d7c75c2273dc1c59813a29633278/rust/proto/inference.proto).\nSet `InferenceServerConfig.grpc_port` to enable the plaintext listener\non a private network. The OpenAI and gRPC endpoints share the inference\nqueue in `levanter.inference.server`.\n\nGenerate returns one sequence. GenerateStream returns one complete\nsequence per choice after the batch finishes. The Rust protocol defaults\nto greedy generation. Callers can request generated token IDs and\nselected-token log probabilities. Levanter fields above tag 50000\ndistinguish raw policy from behavior scores and support exact\nmulti-token stops.\n\nReject invalid prompts before they reach the shared queue. Previously an\ninvalid prompt could fail the entire batch. Match each OpenAI stop\nstring separately and left-pad mixed-length stops to align them with the\ngenerated suffix.\n\nA disconnected gRPC caller leaves its generation running. This API omits\nranks and finish metadata. Policy ID checks and route capture return\n`UNIMPLEMENTED` until the corresponding engine changes land. See #12254\nfor finish reasons, #12051 for route capture and #12056 for policy\nbinding.",
+      "sha": "c9fdb04e5ade7ee10da1b379fa43c4576e6f0d2d",
+      "url": "https://github.com/marin-community/marin/commit/c9fdb04e5ade7ee10da1b379fa43c4576e6f0d2d",
+      "verification_reason": "valid",
+      "verified": true
+    },
+    {
+      "author": "dlwh",
+      "author_name": "David Hall",
+      "authored_at": "2027-01-01T19:55:27Z",
+      "committed_at": "2027-01-01T19:55:27Z",
+      "message": "[sft] Preserve tokenizer IDs for native HF initialization (#14082)\n\nThe SFT launcher requested tokenizer padding for every HF source, which\ncaused native Llama to reject the configuration before loading weights.\nSkip padding for models that own parameter placement and keep it enabled\nfor named HF sources.\n\nNative HF export remains limited to local paths as in #11030.\n\nPorted from dlwh/marin#57.\n\n---------\n\nCo-authored-by: loom <claude-max-1@openathena.ai>",
+      "sha": "d7434c6b0411c902c520ebad287762d678e59f5b",
+      "url": "https://github.com/marin-community/marin/commit/d7434c6b0411c902c520ebad287762d678e59f5b",
+      "verification_reason": "valid",
+      "verified": true
+    },
+    {
+      "author": "dlwh",
+      "author_name": "David Hall",
+      "authored_at": "2027-01-01T19:54:09Z",
+      "committed_at": "2027-01-01T19:54:09Z",
+      "message": "[levanter] Select Snowball experts during paged inference (#12066)\n\nSnowball previously used grouped ring dispatch for every expert-parallel\ngeneration batch. With the default `decode_moe_implementation=\"auto\"`,\npaged prefill and generation now read only the routed experts’ weights\nwhen the batch has one packed token row per expert shard and the layout\nand precision permit it. Other expert-parallel batches use grouped ring.\n\nSet `decode_moe_implementation=\"ring\"` to keep the previous grouped\narithmetic without changing the training backend. The two kernels can\nround differently at default GPU matmul precision. Both choices reserve\nenough capacity for every assignment, even when training uses a smaller\nlimit. The setting survives a Hugging Face config reload and stays out\nof exported model metadata.\n\n---------\n\nCo-authored-by: loom <claude-max-1@openathena.ai>",
+      "sha": "95648706bfb09cdfb81fedcda4942e8d4715f2a7",
+      "url": "https://github.com/marin-community/marin/commit/95648706bfb09cdfb81fedcda4942e8d4715f2a7",
+      "verification_reason": "valid",
+      "verified": true
+    },
+    {
+      "author": "XiaoyuanWang111",
+      "author_name": "Xiaoyuan Wang",
+      "authored_at": "2027-01-01T18:44:34Z",
+      "committed_at": "2027-01-01T18:44:34Z",
+      "message": "[datakit] Require 20 lm-eval tasks by mapping their legacy Hub IDs (#13614)\n\nEval corpus preparation should load every configured lm-eval task, or\nlist it in `BEST_EFFORT_LMH_TASKS` with the reason it cannot load.\nTwenty tasks were in that table because their dataset IDs have no\nnamespace: anli_r1, anli_r2, anli_r3, boolq, copa, medmcqa, nq_open,\nopenbookqa, qa4mre_2011, qa4mre_2012, qa4mre_2013, sciq, squadv2, swag,\ntriviaqa, truthfulqa_gen, truthfulqa_mc1, truthfulqa_mc2, webqs and\nwinogrande. Preparation logged and skipped them, so the item table and\nthe marks built from it never checked them. Four of them are in\n`CORE_TASKS`, and `experiments/evaluation/benchmarks` evaluates BoolQ,\nCOPA, OpenBookQA, WinoGrande, TruthfulQA, MedMCQA, NQ-Open and TriviaQA\nfrom the same Hub repositories.\n\nThe pinned lm-eval fork names 13 bare dataset IDs for these tasks\n(`super_glue`, `anli`, `trivia_qa`, ...). The Hub still resolves each\none: `/api/datasets/<id>` redirects to a namespaced repository, and\n`HfApi().dataset_info` returns the same commit under both names. The\nload fails one step later. `datasets` 5.0.1 reads `.huggingface.yaml`\nand the data files through `hf://datasets/<id>@<sha>/...` paths, and\n`huggingface_hub` 1.21.0 parses an `hf://` repository ID only as\n`namespace/name`:\n\n```\nhuggingface_hub.errors.HfUriError: Invalid HF URI 'hf://datasets/super_glue@3de24cf8022e94f4ee4b9d55a6f539891524d646/.huggingface.yaml'. Repository id must be 'namespace/name', got 'super_glue'.\n```\n\n`patch_hf_dataset_loading` already maps `gsm8k` to `openai/gsm8k` for\nthis reason (#10541). The map now also sends the 13 IDs to the\nrepositories that the Hub redirects them to, none of which holds a\nloading script. The 20 tasks leave `BEST_EFFORT_LMH_TASKS` and are\nrequired under the existing gates: each must load as one leaf task with\nrecords, or preparation stops before it seals the lm-eval manifest.\nRequired tasks go from 223 to 243 (832 leaf tasks); 96 tasks stay best\neffort. A sealed corpus version cannot change its required set, so\n`EVAL_CORPUS_VERSION` moves to `aa-index-v4.1.1-v7`, and `ITEMS_VERSION`\nfollows.\n\nOn `main`, all 20 tasks fail with the error above. With this change, all\n20 load through `_load_task_dict`, `flatten_task_dict` and\n`materialize_first_nonempty_split` as one leaf each, 72,000 records in\nall. Eleven of the tasks read a file that Marin already pins elsewhere:\nthe registry benchmarks above (TruthfulQA as truthfulqa_mc1 and\ntruthfulqa_mc2), SciQ in `experiments/data_belay/accuracy.py` and\nTruthfulQA generation in\n`experiments/datasets/eval_policy_answer_bpb.py`. For each, the pinned\nparquet at its pinned commit has the same rows in the same order as the\ndocs that preparation reads; for TruthfulQA generation this holds after\nlm-eval's own `strip()` of the question, which changes one of 817. The\nHub head of each of these repositories is the commit that Marin pins.\n`items.lmh_rows` builds one item per record for all 20 tasks, none with\na `reason`.\n\nThe item builder changes for two of these families, so that their items\nhold the text the eval scores. qa4mre's template renders\n`{{document_str.strip()}}` and every `document_str` starts with a\nnewline, so `prompt.replace(passage, \" \")` removed nothing and the\npassage stayed in the question of all 564 items, filling `pair_left`'s\n1,500 characters before the question, choices and answer; the passage is\nnow removed as the prompt shows it. WinoGrande's `doc_to_text` returns\nthe index of the right option, which lm-eval reads as its multiple-input\nform: the sentence up to the blank, completed with each option, is a\ncontext for the shared rest of the sentence. Each question was the first\noption's context; it is now the right option's context, the target\ndelimiter and the rest of the sentence, and the answer is the right\noption's context. Over every record of 52 required tasks (248,485\nrecords), only the 1,831 items of `qa4mre_2011`, `qa4mre_2012`,\n`qa4mre_2013` and `winogrande` change; in the configurations of the\nother required tasks, no `doc_to_text` returns an index and no passage\nfield is rendered stripped. This change already names a new item table,\nso the builder change needs no `ITEM_BUILDER_REVISION` bump.\n\nUntil a storage prefix holds the v7 corpus and item table, runs that\nread the item table there stop before their first step with \"pre-built\ninputs are missing\": the reference pipeline, the Datakit ferries, the\ntestbed decontamination arm and `register_sft.py`, which also reads the\nv7 manifests. The keys, scan, score and mark steps rekey because they\ndepend on the item step. The Hero's pinned decontamination paths do not\nchange. Preparing v7 takes the commands in the module docstrings:\n`prepare_eval_corpus.py` in each prefix that holds v6, then `python -m\nexperiments.datakit.decontam.items` once, with the table copied to each\nregion.\n\n#10938 indexes BoolQ, WinoGrande, TruthfulQA and TriviaQA for the eval\npolicy from the same repositories at the same commits; if both land,\nthose evals have items from two suites.\n\n#13526 lists TriviaQA, TruthfulQA and WinoGrande among the Data Belay\nsets that the item table does not hold. The v7 table holds all three, at\nthe same commits as `eval_policy_answer_bpb.py`, so `ITEM_EVALS` there\ncould map `trivia_qa`, `truthful_qa` and `winogrande` to these leaves\nonce both land. Data Belay scores TruthfulQA (817 rows) and WinoGrande\n(1,267) whole but 2,000 of TriviaQA's 17,944, so that set would need a\nmatcher like the one for MATH-500.\n\nPart of #11503\n\n---------\n\nCo-authored-by: Xiaoyuan Wang <174581044+XiaoyuanWang111@users.noreply.github.com>",
+      "sha": "b55979817a17915e244580cf4437411f8d6d6159",
+      "url": "https://github.com/marin-community/marin/commit/b55979817a17915e244580cf4437411f8d6d6159",
+      "verification_reason": "valid",
+      "verified": true
+    },
+    {
+      "author": "penfever",
+      "author_name": "Ben Feuer",
+      "authored_at": "2027-01-01T13:51:09Z",
+      "committed_at": "2027-01-01T13:51:09Z",
+      "message": "[daytona] Deduplicate overlapping sandbox inventory pages (#13924)\n\n`shellbox-daytona-stale` reads every page of an account's sandbox\nlisting before it selects idle sandboxes. The hourly cleanup previously\naborted with `ValueError: Repeated sandbox ID in paginated inventory`\nwhen the listing returned a sandbox on two pages, which happens whenever\nthe account changes while the cursor advances. The affected account was\nnever cleaned that hour.\n\nThe inventory now reports one record per sandbox ID, replacing it with\nthe later record. An overlapping page cannot produce two deletion\ncandidates, and each sandbox is judged by its newest state and activity\ntimestamps.\n\nA repeated ID whose organization or region disagrees cannot be resolved\nby recency. That read is repeated up to three times, after which the\ncommand reports an inventory error instead of acting on a listing that\ndisagrees about which account or region owns a sandbox.\n\n---------\n\nCo-authored-by: penfeuer <penfeuer@users.noreply.github.com>",
+      "sha": "7d69c87d6b9783feb6907516e687b8d8a223f3ce",
+      "url": "https://github.com/marin-community/marin/commit/7d69c87d6b9783feb6907516e687b8d8a223f3ce",
+      "verification_reason": "valid",
+      "verified": true
+    },
+    {
+      "author": "penfever",
+      "author_name": "Ben Feuer",
+      "authored_at": "2027-01-01T12:30:35Z",
+      "committed_at": "2027-01-01T12:30:35Z",
+      "message": "[task_curation] Declare every SWE-bench-Live MultiLang language (#14034)\n\n## What this does\n\nExtends the `SWE-bench-Live/MultiLang` ingest from the C++ cohort in\n#14028 to all seven languages of\nthe dataset. The C++ declaration is generalised into one shared module\ninstead of being copied per\nlanguage:\n`experiments/post_training/task_curation/datasets/swebench_live_multilang.py`\ndeclares a\n`SWE-bench-Live:SWE-bench-Live/MultiLang/<split>` source for `c`, `cpp`,\n`rust`, `java`, `cs`, `go` and\n`js`, each a `functools.partial` over one `convert()`.\n\nCandidate curation credit: `@HEYWEIREN`, who posted the language cohorts\non\n\n[`marin-community/marin#13908`](https://github.com/marin-community/marin/issues/13908).\nThe cohort\narchive is used only as a candidate list. Every task is reconstructed\nfrom\n`SWE-bench-Live/MultiLang@dd79647e74fd1db6297b636edbed3a528bf0ef05`, the\nlanguage test is re-derived\nfrom each row's own reference patch, and every repository is re-screened\nagainst its own licence text\nat each `base_commit` its rows name. None of the archive's converted\ntasks or licence verdicts are used.\n\n## Admission\n\n| split | raw rows | language-matched | banned repositories | retained |\n| --- | ---: | ---: | ---: | ---: |\n| `c` | 111 | 84 | 5 | 41 |\n| `cpp` | 142 | 121 | 8 | 99 |\n| `rust` | 171 | 160 | 8 | 147 |\n| `java` | 160 | 157 | 14 | 132 |\n| `cs` | 136 | 129 | 3 | 124 |\n| `go` | 138 | 132 | 10 | 121 |\n| `js` | 108 | 91 | 2 | 86 |\n| **total** | **966** | **874** | **50** | **750** |\n\nA row is kept when its repository's licence at the pinned `base_commit`\nis permissive and its\nreference patch changes a source file of the split's own language. The\nJavaScript split keeps 86 of its 89\ncandidate rows because three rows name an image Docker Hub refuses to\nserve; those are recorded as\n`unresolvable_image` source defects rather than dropped. The language\ntest rejects the\ncross-language rows these splits carry; a rejected row keeps its reason\n(`license_banned_repo`,\n`outside_language`, `malformed_swebench_live_row`, `unresolvable_image`)\nrather than disappearing.\n\nThe dataset card at the pin declares `license: mit` (SHA-256\n`d26b8f48…`). Fifty candidate\nrepositories are banned: 39 copyleft or source-available (GPL, LGPL,\nAGPL, MPL, EPL, SSPL, BUSL, FSL,\nEUPL), 2 Creative Commons share-alike or non-commercial, 7 with no\nlicence file at the pinned commit,\nand 4 with unrecognised licence text. Per-repository reasons and the\npinned file that carries them are\nin `swebench_live_multilang_cohorts.json`.\n\n## The C++ coverage question\n\nThe earlier declaration held 121 of the split's 142 rows. The 21 it left\nout are not C++ repairs:\n11 rewrite `BYVoid/OpenCC` dictionary data, 4 are `esphome` Python and\nYAML, 1 is `MuseScore` XML data,\nand the rest touch a CI workflow, a `CMakeLists.txt`, `ci/*.py` scripts,\na Python API module, a codegen\n`.txt` template and a `.meta.slang` source. None changes a `.c`, `.cc`,\n`.cpp` or `.h` file, so the\nreviewed 99 is the complete permissive C++ set.\n\n## Grading\n\nUnchanged from #14028 and shared by every language: apply the hidden\ntest patch, apply the collected\nworkspace patch in a fresh machine, rebuild, run the row's test command,\nprint the log and resolve the\nrow's own `FAIL_TO_PASS`/`PASS_TO_PASS` ids with the row's own parser.\nThe reward is the grader's exit\ncode, so a patch that does not apply and a build that does not compile\nscore 0 instead of an\ninfrastructure error. The untracked test-output collision guard and the\n`--parallel` cap are kept.\n\nThree conversions are new here: a row whose reference patch changes no\nsource file of its own split is\nrejected instead of admitted as a task in the wrong language; a row\nwhose image the registry refuses to\nserve is recorded as a source defect instead of failing the whole split;\nand a registry that is merely\nrate limiting fails the stage, because a busy registry says nothing\nabout a row and must not write a\nsplit that quietly lost every row behind the allowance.\n\n## Environment sizing\n\nEvery sandbox-backed task carries explicit `cpus`, `memory_mb`,\n`storage_mb`, per-turn timeout and\nnetwork policy; there is no default-size fallback. Sizes are measured in\nregion per language rather\nthan assumed, starting from the 1 vCPU / 2 GiB / 2 GiB floor of the\n2026-12-30 sizing ruling and\nstopping at the smallest grid point where the sampled reference\nsolutions pass. Networking is on\nduring setup only, because a row's rebuild installs packages and fetches\nsubmodules, and is off for\nthe graded command.\n\n## Test plan\n\n- `pytest -n 0\nexperiments/post_training/task_curation/tests/test_swebench_live_multilang.py`\n— 41\nfocused tests, including the rendered grader against a real fixture\nrepository.\n- `pytest -n 0` for `test_source_declaration.py`,\n`test_source_acceptance.py`, `test_source_identity.py`.\n- `./infra/pre-commit.py --all-files --fix` and `uv run pyrefly check`.\n- Stages 1–4 in region pass for every split (`license_check` permit,\n`archive`, `convert`, `dedup`\n  with zero within-source duplicates).\n- Stages 5–9 in region are queued behind the Docker Hub anonymous pull\nallowance that digest-pinning\n  ~660 row images spends, and behind an Iris credential refresh.\n\n---------\n\nCo-authored-by: penfeuer <penfeuer@users.noreply.github.com>",
+      "sha": "059f93f9a57ac0a458082f73ae2980aac0df9adc",
+      "url": "https://github.com/marin-community/marin/commit/059f93f9a57ac0a458082f73ae2980aac0df9adc",
+      "verification_reason": "valid",
+      "verified": true
+    },
+    {
+      "author": "penfever",
+      "author_name": "Ben Feuer",
+      "authored_at": "2027-01-01T12:06:56Z",
+      "committed_at": "2027-01-01T12:06:56Z",
+      "message": "[atlas] Declare the SWE-bench-Live MultiLang C++ cohort (#14028)\n\n## What this declares\n\nOne new training source, `SWE-bench-Live:SWE-bench-Live/MultiLang/cpp`:\nthe C++ split of\n\n[`SWE-bench-Live/MultiLang`](https://huggingface.co/datasets/SWE-bench-Live/MultiLang)\npinned at\n`dd79647e74fd1db6297b636edbed3a528bf0ef05`, held to the 121 instance ids\nan outside contributor\noffered on marin-community/marin#13908 and limited to the 99 rows whose\nupstream repositories carry\na permissive license.\n\nRows are built from the upstream parquet with the new importer in\n\n`experiments/post_training/task_curation/datasets/swebench_live_cpp.py`;\nthe contributor's\nconverted file is not used as a source of truth. Credit for assembling\nthe cohort and its\ninstance-id list goes to @HEYWEIREN.\n\n## Grading contract\n\nEach row is a repository repair in its own digest-pinned SWE-bench image\nat `base_commit`. The task\nships the row's hidden test patch, its log parser and its\n`FAIL_TO_PASS`/`PASS_TO_PASS` ids, and\ngrades in a fresh machine from the same image, in the order the source's\nown evaluator uses:\n\n1. apply the hidden test patch;\n2. apply the submitted workspace patch;\n3. run the row's rebuild command;\n4. run the row's test command;\n5. print the log and resolve every declared id with the row's own\nparser.\n\nThe submission is the agent's own diff — tracked modifications plus the\nfiles it created — collected\nfrom the agent's machine.\n\n**Fail closed.** The grader scores with `ExitCodeReward`, so a patch\nthat does not apply and a build\nthat does not compile score `0`, not `INFRA_ERROR`. Only a machine that\nnever starts or a grader\nthat never runs stays absent.\n\nTwo facts about these images shape the grader:\n\n- They were built by running each repository's test command, so they\nship that run's output as\nuntracked files (`test-output.log`, `reports/`, core dumps). A patch\nthat adds the same path\ncollides with them; the grader keeps the collision only when the patch\ncreates the file and the\n  tree does not track it, and otherwise fails.\n- The rows' rebuild commands install packages and fetch submodules, so\nsetup replays the rebuild\nonce with the network on and the graded rebuild is incremental and\noffline. The images ship a\n  prebuilt tree, so the replay is cheap.\n\n### Sandbox shape and time limits\n\nOne Daytona sandbox allows 4 CPUs, 8 GiB of memory and 10 GiB of disk;\nthe declaration asks for\nexactly that and for 9000 s of grading, the 150 minutes the source's own\nevaluator allows, rather\nthan the 1800 s default that a `slang`, `ClickHouse` or `organicmaps`\nbuild can exceed.\n\n## License audit\n\n`atlas-rulings/` was grepped first. The only GPL/LGPL ruling is\n`openswe-permissive-only-20261117.md` (drop copyleft upstream\nrepositories), and\n`license-doubt-standard-dataset-level-20261115.md` sets the doubt bar.\nEight repositories are banned\nand 22 rows drop with them:\n\n| Repository | Rows | License |\n| --- | ---: | --- |\n| `dragonflydb/dragonfly` | 5 | BUSL-1.1 source-available |\n| `CleverRaven/Cataclysm-DDA` | 4 | CC-BY-SA-3.0 |\n| `esphome/esphome` | 3 | MIT Python tree + GPL-3.0 C++ runtime |\n| `musescore/MuseScore` | 3 | GPL-3.0 |\n| `TrenchBroom/TrenchBroom` | 2 | GPL-3.0 |\n| `canonical/multipass` | 2 | GPL-3.0 |\n| `root-project/root` | 2 | LGPL-2.1 |\n| `OpenRCT2/OpenRCT2` | 1 | GPL-3.0 |\n\nEvery retained repository's license file is read at its pinned\n`base_commit` with URL, SHA-256 and\nquoted lines; `KhronosGroup/glslang` (Apache-2.0 with Bison's\nGPL-with-exception text for the\ngenerated parser) and `microsoft/DirectXShaderCompiler` (LLVM/NCSA,\nwhose file carries Autoconf's\nGPL exception text) are permissive at the file level. The dataset card\nitself declares `license:\nmit` at the pinned revision.\n\n## Tests\n\n\n`experiments/post_training/task_curation/tests/test_swebench_live_cpp.py`\n(26 cases) covers the\nconversion contract and runs the rendered grader against a real fixture\nrepository: an applied patch\nwhose ids resolve exits zero, and an unapplied submitted patch, an\nunapplied hidden test patch, a\nfailed rebuild, an unresolved row and a collected diff that would carry\nthe image's own output each\nfail. `test_source_declaration.py`, `test_source_acceptance.py` and\n`test_source_identity.py` pass\nwith the new declaration registered.\n\n## Evidence\n\nStages 1–9 run in region on `cw-us-east-02a`; the measured receipts and\nthe retained row count are\nrecorded in the lane's STATUS, and this PR is updated with them before\nit leaves draft.\n\n🤖 Draft, `agent-generated`, no reviewers.\n\n---------\n\nCo-authored-by: penfeuer <penfeuer@users.noreply.github.com>",
+      "sha": "26a54ac5cb9138f7a85153f8a3621cfa3457c07c",
+      "url": "https://github.com/marin-community/marin/commit/26a54ac5cb9138f7a85153f8a3621cfa3457c07c",
+      "verification_reason": "valid",
+      "verified": true
+    },
+    {
+      "author": "Helw150",
+      "author_name": "William Held",
+      "authored_at": "2027-01-01T08:10:44Z",
+      "committed_at": "2027-01-01T08:10:44Z",
+      "message": "[rigging] Let fsutil find credential_process with AWS_PROFILE (#14084)\n\nSetting `AWS_PROFILE=coreweave` should let `fsutil` use the profile's\n`credential_process` in `~/.aws/config`. Previously, Rigging skipped\nprofile lookup unless `AWS_CONFIG_FILE` or `AWS_SHARED_CREDENTIALS_FILE`\nwas also set.\n\nRigging now honors `AWS_PROFILE` alone for CoreWeave. R2 still requires\nan explicit file path for profile lookup. Explicit key pairs still take\nprecedence.",
+      "sha": "f73db89eb7f84b7dfe61670cfc5152ed417d90ce",
+      "url": "https://github.com/marin-community/marin/commit/f73db89eb7f84b7dfe61670cfc5152ed417d90ce",
+      "verification_reason": "valid",
+      "verified": true
+    },
+    {
+      "author": "Helw150",
+      "author_name": "William Held",
+      "authored_at": "2027-01-01T08:08:07Z",
+      "committed_at": "2027-01-01T08:08:07Z",
+      "message": "[iris] Account for CPU availability when routing GPU jobs (#14074)\n\nInclude CPU availability on GPU nodes in the existing federation\navailability gate. Iris currently routes jobs to clusters with free GPUs\neven when they lack sufficient CPU to schedule the job.\n\nCount CPU held by lower-priority jobs as reclaimable, just as we do for\nGPUs. This is still an aggregate heuristic and can overestimate\navailability when resources are fragmented across nodes.\n\nCloses #14066",
+      "sha": "2868c865261f2a8d975e08ec9de198d9d9166fca",
+      "url": "https://github.com/marin-community/marin/commit/2868c865261f2a8d975e08ec9de198d9d9166fca",
+      "verification_reason": "valid",
+      "verified": true
+    },
+    {
+      "author": "dlwh",
+      "author_name": "David Hall",
+      "authored_at": "2027-01-01T07:41:25Z",
+      "committed_at": "2027-01-01T07:41:25Z",
+      "message": "[levanter] Allocate compact Snowball KV directly on expert shards (#12089)\n\nAllocate compact Snowball KV one layer at a time on the model’s KV head\naxis. Full-attention layers keep their complete page pool. Window layers\nuse the configured smaller pool. The HBM estimate now uses both sizes.\n\nThis combines #12052 for expert placement and #12061 for compact\nwindows. The review targets #12052 and includes #12061 until that\nprerequisite lands. AgentX tooling and gRPC are independent.\n\nNine CPU generation cases passed across compact windows, split caches\nand cloned prompts. Six focused placement and generation cases passed,\nincluding padded expert heads and the default model axis. The compact EP\ncase checks both the page count and the actual sharding.\n\nThe [historical v5p-8\ntest](https://iris.oa.dev/#/job/%2Fdlwh%2Fsnowball-upstream-64k-kv-placement-v2-v5p-20261123)\nallocated all 26 layers with 64K AgentX geometry. Repeat that\naccelerator check on the combined source before relying on its capacity.\n\n---------\n\nCo-authored-by: loom <claude-max-1@openathena.ai>",
+      "sha": "3b21afdc077bce6125802a43a4f88bda3dc10144",
+      "url": "https://github.com/marin-community/marin/commit/3b21afdc077bce6125802a43a4f88bda3dc10144",
+      "verification_reason": "valid",
+      "verified": true
+    },
+    {
+      "author": "Helw150",
+      "author_name": "William Held",
+      "authored_at": "2027-01-01T07:29:38Z",
+      "committed_at": "2027-01-01T07:29:38Z",
+      "message": "[agents] Fix grant and job instructions after the CoreWeave migration (#14076)\n\nWe removed `provisioning` from the `marin` Iris config in #13022, but\n`review-grant` still tells you to merge a grant and then run `pulumi up`\non that stack. Even `pulumi preview` needs `provisioning`.\n\nLeave GCP grants in draft until we have a way to apply them. For access\nto Iris or Marina, use the corresponding Cloudflare Access list.\n\nAlso fix the Zephyr benchmark instructions. We were asking Iris to\nschedule in `europe-west4` despite only having CoreWeave peers.",
+      "sha": "a69be56c2ec763ba358c47e78b9ecb5518399999",
+      "url": "https://github.com/marin-community/marin/commit/a69be56c2ec763ba358c47e78b9ecb5518399999",
+      "verification_reason": "valid",
+      "verified": true
+    },
+    {
+      "author": "Helw150",
+      "author_name": "William Held",
+      "authored_at": "2027-01-01T07:25:26Z",
+      "committed_at": "2027-01-01T07:25:26Z",
+      "message": "Remove Marin's unused DPO scheduler and Ray flag forwarding (#14079)\n\nAfter #11859 removed Marin's DPO launcher, only three tests still\nconstructed `TrainDpoOnPodConfig`. Remove the config, its training and\nevaluation schedule helpers, and those tests. Levanter's DPO trainer and\nadapter export paths remain unchanged.\n\nThe independent one-line change in Fray stops copying\n`MARIN_CI_DISABLE_RUNTIME_ENVS` from the submitter into job\nenvironments. #5138 removed the Ray backend that read it. Callers can\nstill pass the flag explicitly in `env_vars`.",
+      "sha": "d11d7441f7adb39b8dfedb46c3ad1585076ab5e3",
+      "url": "https://github.com/marin-community/marin/commit/d11d7441f7adb39b8dfedb46c3ad1585076ab5e3",
+      "verification_reason": "valid",
+      "verified": true
+    },
+    {
+      "author": "dlwh",
+      "author_name": "David Hall",
+      "authored_at": "2027-01-01T07:21:06Z",
+      "committed_at": "2027-01-01T07:21:06Z",
+      "message": "[levanter] Use one array-backed LmExample for training and evaluation (#13715)\n\nLevanter now passes one array-backed `LmExample` through training,\nevaluation and packing. Previously, callers had to choose a dataset\nwrapper and loss API based on the model. Named models now attach axes at\nthe forward pass. Native Llama consumes the arrays directly.\n\nDirect datasets should import `LmExample` from\n`levanter.data.text.examples` and supply arrays with position last. Use\n`train_mixture` and `tagged_eval_sets` for both model families. The\nshared evaluation callback still returns per-token losses, weights and\ntarget IDs in the same order as custom scorers.\n\nTagged evaluation now applies weights once during aggregation and\npreserves positive totals below one. Previously, a weight of 0.5 on the\nnamed path contributed 0.25 times the token loss to the numerator.\n\nBuilds on #13637.",
+      "sha": "c7298d6114e36510c8e3edf25ac8858529d3ad49",
+      "url": "https://github.com/marin-community/marin/commit/c7298d6114e36510c8e3edf25ac8858529d3ad49",
+      "verification_reason": "valid",
+      "verified": true
+    },
+    {
+      "author": "dlwh",
+      "author_name": "David Hall",
+      "authored_at": "2027-01-01T07:12:31Z",
+      "committed_at": "2027-01-01T07:12:31Z",
+      "message": "[levanter] Preserve explicit sharding through FP8 dots (#14083)\n\nThe FP8 replacement dropped the requested result sharding, and its\ncustom backward pass left the sharding of contracting reductions\nambiguous. Forward the result layout through both forward paths and\ncompute each gradient in the operand’s layout, accounting for the final\ntranspose.\n\nPorted from dlwh/marin#31 and dlwh/marin#32.",
+      "sha": "e8107d8bb8e636533f745be0af26a51741ebf61f",
+      "url": "https://github.com/marin-community/marin/commit/e8107d8bb8e636533f745be0af26a51741ebf61f",
+      "verification_reason": "valid",
+      "verified": true
+    },
+    {
+      "author": "dlwh",
+      "author_name": "David Hall",
+      "authored_at": "2027-01-01T07:10:44Z",
+      "committed_at": "2027-01-01T07:10:44Z",
+      "message": "[levanter] Share RMSNorm across Snowball and native Llama (#12049)\n\nSnowball now uses the array-native `levanter.layers.rms_norm.RmsNorm`\nlayer\ninstead of maintaining a separate implementation. The default\n`reference`\nkeeps each model's JAX arithmetic. Snowball multiplies by the weight in\nFP32 before rounding. Native Llama rounds before multiplying.\n\n`model.with_rmsnorm(...)` selects weighted RMSNorm for Snowball's\nlearner\nand paged generation without changing checkpoint weights.\n`batch_invariant_reference` and `batch_invariant_pallas_tpu` use the\nkernels\nfrom #12038 and require a hidden width divisible by 128. Snowball also\nrequires an unsharded context axis for the TPU kernel.\n\nIn an [earlier v4-8\nrun](https://iris.oa.dev/#/job/%2Fdlwh%2Fsnowball-12067-landed-rmsnorm-v4-75445cb9),\na small Snowball forward with the TPU kernel matched the batch-invariant\nJAX reference within 2e-6.",
+      "sha": "b19acbcebc5cc540c3f1eb5af30ceb455fb4ab00",
+      "url": "https://github.com/marin-community/marin/commit/b19acbcebc5cc540c3f1eb5af30ceb455fb4ab00",
+      "verification_reason": "valid",
+      "verified": true
+    },
+    {
+      "author": "dlwh",
+      "author_name": "David Hall",
+      "authored_at": "2027-01-01T07:07:37Z",
+      "committed_at": "2027-01-01T07:07:37Z",
+      "message": "[levanter] Shard Snowball paged KV across expert devices (#12052)\n\nAdd an opt-in layout that shards Snowball’s paged KV cache across expert\ndevices with tensor parallelism 1. Pad KV heads to a multiple of the\nexpert shard count and pad their corresponding query groups. Drop the\npadded groups before output projection.\n\nOn v5p-8, a two-request generation fixture with three KV heads across\nfour expert shards produced the same token IDs as the replicated\nFP32-cache reference. Sampled log probabilities had at most 0.02\nabsolute error. Lint and type checks passed.\n\nStacks on #12037.\n\n---------\n\nCo-authored-by: loom <claude-max-1@openathena.ai>",
+      "sha": "b97a1d865e3c66fef4b044a09d88159973533772",
+      "url": "https://github.com/marin-community/marin/commit/b97a1d865e3c66fef4b044a09d88159973533772",
+      "verification_reason": "valid",
+      "verified": true
+    },
+    {
+      "author": "ravwojdyla",
+      "author_name": "Rafal Wojdyla",
+      "authored_at": "2027-01-01T01:17:24Z",
+      "committed_at": "2027-01-01T01:17:24Z",
+      "message": "[dependencies] Update the DupeKit and Finelog native wheels (#14100)\n\nThe [native package\nupdater](https://github.com/marin-community/marin/actions/runs/53058207728)\nfailed before it could update the lockfiles. Marin still installed the\nprevious DupeKit and Finelog wheels after the new releases reached PyPI.\n\nRaise the minimum versions to\n`marin-dupekit-native>=0.1.15.dev53054813967` and\n`marin-finelog-server>=0.2.102.dev51170006614`. The new DupeKit wheel\nrequires PyArrow 26.0.1 or later, consistent with #14094. The root and\nSkyRL lockfiles keep the same environment markers.\n\nThis update supersedes #12831, which targets a Finelog version older\nthan the current minimum.\n\nAll 17 focused tests passed with the published wheels. The same 19 tests\nfailed on macOS on this branch and on the base commit `b98a4a1789`.",
+      "sha": "a0b4c36b959717772d7c4c606edc52ead1ef6e0d",
+      "url": "https://github.com/marin-community/marin/commit/a0b4c36b959717772d7c4c606edc52ead1ef6e0d",
+      "verification_reason": "valid",
+      "verified": true
+    },
+    {
+      "author": "dlwh",
+      "author_name": "David Hall",
+      "authored_at": "2027-01-01T00:36:39Z",
+      "committed_at": "2027-01-01T00:36:39Z",
+      "message": "[levanter] Replay rollout expert IDs in Snowball learner loss (#12555)\n\nUse recorded routes in Snowball learner loss. Run the router normally at\nunrecorded prompt positions and use the learner's padding mask for\nexpert\ndispatch. Compute the drop fraction from total dropped and valid\nassignments\nacross microbatches.\n\n---------\n\nCo-authored-by: loom <claude-max-1@openathena.ai>",
+      "sha": "b98a4a17898c57d5fab829c1240019f5f9c4bd85",
+      "url": "https://github.com/marin-community/marin/commit/b98a4a17898c57d5fab829c1240019f5f9c4bd85",
+      "verification_reason": "valid",
+      "verified": true
+    }
+  ],
+  "source": "marin-community/marin",
+  "window": {
+    "end": "2027-01-02T00:00:00Z",
+    "start": "2027-01-01T00:00:00Z"
+  }
+}
